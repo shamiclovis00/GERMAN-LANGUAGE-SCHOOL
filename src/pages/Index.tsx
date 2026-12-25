@@ -49,7 +49,7 @@ const Index = () => {
                 <span className="inline-block w-3 h-5 bg-german-black rounded-sm" />
                 <span className="inline-block w-3 h-5 bg-german-red rounded-sm" />
                 <span className="inline-block w-3 h-5 bg-german-gold rounded-sm" />
-                <span className="text-primary-foreground/80 text-sm font-medium ml-2">Kigali & Musanze</span>
+                <span className="text-primary-foreground/80 text-sm font-medium ml-2">Kabeza, Kigali</span>
               </div>
             </motion.div>
             <motion.h1 variants={fadeUp} custom={1} className="font-display text-4xl md:text-6xl font-bold text-primary-foreground leading-tight mb-6">
@@ -198,21 +198,20 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Branches */}
+      {/* Location */}
       <section className="py-24 bg-background">
         <div className="container mx-auto px-4">
           <div className="text-center mb-16">
-            <h2 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">Our Branches</h2>
+            <h2 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">Our Location</h2>
           </div>
-          <div className="grid md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+          <div className="max-w-md mx-auto">
             {[
               { city: "Kigali", location: "Kabeza — Opposite Kanombe Sector Office", schedule: ["Monday – Friday", "Weekend Classes", "Online Program"] },
-              { city: "Musanze", location: "Opposite GOICO", schedule: ["Monday – Friday", "Weekend Classes", "Online Program"] },
             ].map((branch) => (
               <div key={branch.city} className="bg-card rounded-xl p-8 shadow-card">
                 <div className="flex items-center gap-3 mb-4">
                   <MapPin className="w-6 h-6 text-accent" />
-                  <h3 className="font-display text-2xl font-bold text-foreground">{branch.city} Branch</h3>
+                  <h3 className="font-display text-2xl font-bold text-foreground">Kabeza, {branch.city}</h3>
                 </div>
                 <p className="text-muted-foreground mb-4">{branch.location}</p>
                 <div className="space-y-2">

@@ -26,7 +26,7 @@ const About = () => (
         <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }}>
           <motion.h2 variants={fadeUp} custom={0} className="font-display text-3xl font-bold text-foreground mb-6">Our Story</motion.h2>
           <motion.p variants={fadeUp} custom={1} className="text-muted-foreground leading-relaxed mb-4">
-            German Language School was founded with a simple yet powerful mission: to make quality German language education accessible to everyone in Rwanda. With branches in both Musanze and Kigali (Kabeza), we've helped hundreds of students achieve their language goals.
+            German Language School was founded with a simple yet powerful mission: to make quality German language education accessible to everyone in Rwanda. From our school in Kabeza, Kigali, and through online classes, we've helped hundreds of students achieve their language goals.
           </motion.p>
           <motion.p variants={fadeUp} custom={2} className="text-muted-foreground leading-relaxed mb-4">
             Whether you want to study in Germany, advance your career, or simply learn a new language, our structured courses from A1 to B2 will get you there. Our certified teachers use modern methods combined with real-world practice to ensure you speak German with confidence.

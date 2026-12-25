@@ -34,7 +34,7 @@ export const certificateSvg = (cert: Pick<CertificateRow, "full_name" | "level" 
   <line x1="220" y1="307" x2="622" y2="307" stroke="#c9a84c" stroke-width="1" opacity="0.6"/>
   <text x="${W / 2}" y="348" font-family="Arial, sans-serif" font-size="14" fill="#aaaaaa" text-anchor="middle">has successfully completed the</text>
   <text x="${W / 2}" y="386" font-family="Georgia, serif" font-size="28" fill="#c9a84c" text-anchor="middle" font-weight="bold">Level ${escapeXml(cert.level)} German Course</text>
-  <text x="${W / 2}" y="425" font-family="Arial, sans-serif" font-size="12" fill="#888888" text-anchor="middle">Musanze &amp; Kigali, Rwanda</text>
+  <text x="${W / 2}" y="425" font-family="Arial, sans-serif" font-size="12" fill="#888888" text-anchor="middle">Kigali, Rwanda</text>
   <text x="200" y="500" font-family="Arial, sans-serif" font-size="11" fill="#aaaaaa" text-anchor="middle">Issued: ${escapeXml(issued)}</text>
   <line x1="120" y1="510" x2="280" y2="510" stroke="#c9a84c" stroke-width="0.5"/>
   <text x="640" y="500" font-family="Georgia, serif" font-size="14" fill="#c9a84c" text-anchor="middle" font-style="italic">Director</text>

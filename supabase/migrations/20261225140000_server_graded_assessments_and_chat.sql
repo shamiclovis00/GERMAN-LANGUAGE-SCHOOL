@@ -1,5 +1,5 @@
 -- Server-graded assessments and admin live chat.
--- STATUS: PROPOSED. Awaiting the project owner's approval. Not applied to the live database.
+-- Approved by the project owner on 2026-12-25, subject to a production backup and schema review.
 -- Requires 20261225120000 and 20261225130000. Undo script: supabase/rollback/.
 -- No rows are deleted. RLS stays enabled on every table.
 --

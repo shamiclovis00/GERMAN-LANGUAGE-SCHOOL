@@ -60,7 +60,7 @@ Pending migrations, **in this order** (each file is idempotent: re-running it is
 | --- | --- | --- |
 | `20261225120000_harden_registrations_and_chat.sql` | approved | registrations can't be pre-approved or attached to others; students can't post as Admin |
 | `20261225130000_academic_levels_and_certificates.sql` | approved | official vs requested level, admin-only certificates with numbers, revocation, `/verify`, status audit |
-| `20261225140000_server_graded_assessments_and_chat.sql` | **proposed — needs owner approval** | question bank in the database, server grading, one attempt per weekly assignment, chat sender + read tracking |
+| `20261225140000_server_graded_assessments_and_chat.sql` | approved | question bank in the database, server grading, one attempt per weekly assignment, chat sender + read tracking |
 
 ### Procedure
 
@@ -69,7 +69,7 @@ Pending migrations, **in this order** (each file is idempotent: re-running it is
 3. Run `supabase/review/review_existing_records.sql` in the SQL Editor, one query at a time. Save the outputs
    (especially query 9: row counts). Look at: existing admins (1), non-pending registrations (2), certificates (4)
    — these will be marked *unverified* — profiles above A1 (5), "Admin" chat messages (6), quiz results (7).
-4. Paste and run migration 1, then migration 2 (and migration 3 once approved), each as a whole file.
+4. Paste and run migration 1, then migration 2 and then migration 3, each as a whole file.
 5. Re-run query 9: no count may be lower than before.
 6. Merge the front-end (`production-finalization` → `main`) **only after** the migrations it needs are applied.
    The current branch needs all three; with only 1 and 2 applied, quizzes show "Quizzes are being upgraded".
@@ -137,3 +137,8 @@ Never delete the official repository, the official Vercel project or the Supabas
   It contains no secrets (the anon key is public by design), but a private repo hides the schema and history.
 * `.env` contains only public values; `.env.local`, `.vercel/` and test output are ignored.
 * If a secret is ever committed: rotate it first (Supabase → API keys / database password, Resend), then remove it from history.
+
+## 10. School location
+
+The school's only physical location is **Kabeza, opposite Kanombe Sector Office, Kigali**, plus online classes.
+The former Musanze branch is no longer active and is not shown on the website.

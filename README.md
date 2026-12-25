@@ -1,6 +1,6 @@
 # GERMAN LANGUAGE SCHOOL — website
 
-Public website and student portal for German Language School (Kigali & Musanze, Rwanda).
+Public website and student portal for German Language School (Kabeza, opposite Kanombe Sector Office, Kigali, Rwanda).
 
 **Live site:** https://germanlangschool.vercel.app
 

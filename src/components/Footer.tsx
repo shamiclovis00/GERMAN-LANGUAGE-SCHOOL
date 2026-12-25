@@ -12,7 +12,7 @@ const Footer = () => (
             <span className="font-display font-bold text-xl">German Language School</span>
           </div>
           <p className="text-primary-foreground/70 text-sm leading-relaxed">
-            Learn German with confidence. Professional courses from A1 to B2 in Kigali and Musanze.
+            Learn German with confidence. Professional courses from A1 to B2 in Kigali, in class and online.
           </p>
         </div>
 
@@ -68,12 +68,12 @@ const Footer = () => (
 
       {/* Maps Section */}
       <div className="mt-12 pt-10 border-t border-primary-foreground/10">
-        <h4 className="font-display font-bold text-xl mb-6 text-center">Our Locations</h4>
-        <div className="grid md:grid-cols-2 gap-8">
+        <h4 className="font-display font-bold text-xl mb-6 text-center">Our Location</h4>
+        <div className="max-w-2xl mx-auto">
           <div>
             <div className="flex items-center gap-2 mb-3">
               <MapPin className="w-5 h-5 text-secondary" />
-              <h5 className="font-display font-bold text-lg">Kigali Branch (Kabeza)</h5>
+              <h5 className="font-display font-bold text-lg">Kabeza, Kigali</h5>
             </div>
             <p className="text-primary-foreground/60 text-sm mb-3">Opposite Kanombe Sector Office</p>
             <div className="rounded-xl overflow-hidden shadow-elevated aspect-video bg-primary-foreground/5">
@@ -92,33 +92,11 @@ const Footer = () => (
               Open in Google Maps
             </a>
           </div>
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <MapPin className="w-5 h-5 text-secondary" />
-              <h5 className="font-display font-bold text-lg">Musanze Branch</h5>
-            </div>
-            <p className="text-primary-foreground/60 text-sm mb-3">Opposite GOICO</p>
-            <div className="rounded-xl overflow-hidden shadow-elevated aspect-video bg-primary-foreground/5">
-              <iframe
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3987.4!2d29.63!3d-1.50!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2sMusanze!5e0!3m2!1sen!2srw!4v1"
-                width="100%"
-                height="100%"
-                style={{ border: 0 }}
-                allowFullScreen
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                title="Musanze Branch Map"
-              />
-            </div>
-            <a href="https://www.google.com/maps/search/?api=1&query=GOICO+Musanze" target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-sm text-secondary hover:underline">
-              Open in Google Maps
-            </a>
-          </div>
         </div>
       </div>
 
       <div className="border-t border-primary-foreground/10 mt-12 pt-6 flex flex-col md:flex-row justify-between items-center gap-4">
-        <p className="text-primary-foreground/50 text-sm">© {new Date().getFullYear()} German Language School — Kigali & Musanze Branch. All rights reserved.</p>
+        <p className="text-primary-foreground/50 text-sm">© {new Date().getFullYear()} German Language School — Kabeza, Kigali. All rights reserved.</p>
         <p className="text-primary-foreground/50 text-sm">@german_language_school_m&k</p>
       </div>
     </div>
