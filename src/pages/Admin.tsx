@@ -77,6 +77,23 @@ export default function AdminDashboard() {
     toast({ title: "Status updated", description: `${reg.full_name} is now ${status}.` });
   };
 
+  const statusPicker = (r: Registration, className = "") => (
+    <Select value={r.status} onValueChange={(v) => updateStatus(r, v)} disabled={savingId === r.id}>
+      <SelectTrigger className={`h-9 ${className}`} aria-label={`Change status for ${r.full_name}`}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {STATUSES.map((s) => (
+          <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
+  const statusBadge = (r: Registration) => (
+    <Badge className={`capitalize ${statusStyle[r.status] ?? ""}`}>{r.status}</Badge>
+  );
+
   if (authLoading || (user && isAdmin === null)) {
     return <div className="pt-16 min-h-screen flex items-center justify-center text-muted-foreground">Checking access…</div>;
   }
@@ -116,7 +133,7 @@ export default function AdminDashboard() {
         </div>
       </section>
 
-      <section className="py-10">
+      <section className="pt-10 pb-32 md:pb-10">
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
             <div className="bg-card rounded-xl p-5 shadow-card">
@@ -142,6 +159,36 @@ export default function AdminDashboard() {
             ) : registrations.length === 0 ? (
               <p className="p-8 text-center text-muted-foreground">No registrations yet.</p>
             ) : (
+              <>
+              {/* Phones: one card per registration */}
+              <ul className="md:hidden divide-y divide-border">
+                {registrations.map((r) => (
+                  <li key={r.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-foreground">{r.full_name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {r.created_at ? new Date(r.created_at).toLocaleDateString() : "—"}
+                        </p>
+                      </div>
+                      {statusBadge(r)}
+                    </div>
+                    <div className="text-sm space-y-0.5 min-w-0">
+                      <a href={`mailto:${r.email}`} className="block text-primary hover:underline break-all">{r.email}</a>
+                      <a href={`tel:${r.phone}`} className="block text-muted-foreground">{r.phone}</a>
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      <span className="rounded-full bg-muted px-2.5 py-1 font-medium text-foreground">{r.level}</span>
+                      <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">{timeLabel[r.preferred_time] ?? r.preferred_time}</span>
+                      <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">{modeLabel[r.class_mode] ?? r.class_mode}</span>
+                    </div>
+                    {statusPicker(r, "w-full")}
+                  </li>
+                ))}
+              </ul>
+
+              {/* Tablets and desktops: table */}
+              <div className="hidden md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -169,25 +216,14 @@ export default function AdminDashboard() {
                       <TableCell>{r.level}</TableCell>
                       <TableCell>{timeLabel[r.preferred_time] ?? r.preferred_time}</TableCell>
                       <TableCell>{modeLabel[r.class_mode] ?? r.class_mode}</TableCell>
-                      <TableCell>
-                        <Badge className={`capitalize ${statusStyle[r.status] ?? ""}`}>{r.status}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Select value={r.status} onValueChange={(v) => updateStatus(r, v)} disabled={savingId === r.id}>
-                          <SelectTrigger className="h-9">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {STATUSES.map((s) => (
-                              <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </TableCell>
+                      <TableCell>{statusBadge(r)}</TableCell>
+                      <TableCell>{statusPicker(r)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
+              </div>
+              </>
             )}
           </div>
         </div>

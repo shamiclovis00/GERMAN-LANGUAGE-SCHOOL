@@ -1,0 +1,63 @@
+-- READ-ONLY review queries. Nothing here changes or deletes data.
+-- Run in the Supabase dashboard → SQL Editor, one block at a time.
+
+-- 0. Pre-flight: the live security policies (compare with supabase/migrations).
+SELECT tablename, policyname, cmd, roles, qual, with_check
+FROM pg_policies
+WHERE schemaname = 'public'
+ORDER BY tablename, cmd, policyname;
+
+-- 1. Who is an admin today?
+SELECT ur.user_id, u.email, ur.role
+FROM public.user_roles ur
+JOIN auth.users u ON u.id = ur.user_id
+ORDER BY u.email;
+
+-- 2. Registration status summary. Anything other than pending/approved/rejected
+--    is unusual. There is no history of who approved what yet, so review every
+--    non-pending row against your own records.
+SELECT status, count(*) FROM public.registrations GROUP BY status ORDER BY status;
+
+SELECT id, created_at, full_name, email, phone, level, status, user_id
+FROM public.registrations
+WHERE status <> 'pending'
+ORDER BY created_at DESC;
+
+-- 3. Registrations linked to an account whose email differs from the
+--    registration email (could mean a registration attached to someone else).
+SELECT r.id, r.created_at, r.full_name, r.email AS registration_email,
+       u.email AS account_email, r.status
+FROM public.registrations r
+JOIN auth.users u ON u.id = r.user_id
+WHERE lower(r.email) <> lower(u.email)
+ORDER BY r.created_at DESC;
+
+-- 4. Every certificate that exists. Under the old rules students created these
+--    themselves, so none of them was approved by an admin.
+SELECT c.id, c.issued_at, c.full_name, c.level, u.email,
+       p.level AS profile_level,
+       round(avg(q.score::numeric / nullif(q.total, 0)) * 100) AS avg_quiz_pct,
+       count(q.id) AS quizzes
+FROM public.certificates c
+JOIN auth.users u ON u.id = c.user_id
+LEFT JOIN public.profiles p ON p.id = c.user_id
+LEFT JOIN public.quiz_results q ON q.user_id = c.user_id
+GROUP BY c.id, u.email, p.level
+ORDER BY c.issued_at DESC;
+
+-- 5. Student levels above A1. Students could set these themselves (placement
+--    test, assignment auto-promotion, or direct requests). Confirm each one.
+SELECT p.id, u.email, p.full_name, p.level, p.created_at
+FROM public.profiles p
+JOIN auth.users u ON u.id = p.id
+WHERE p.level IS DISTINCT FROM 'A1'
+ORDER BY p.level DESC, p.full_name;
+
+-- 6. Chat messages shown as "Admin". The table does not record who sent a
+--    message, so one a student faked cannot be told apart automatically.
+--    The site has no admin reply screen yet, so any row here deserves a look.
+SELECT m.id, m.created_at, u.email AS conversation_of, m.message
+FROM public.chat_messages m
+JOIN auth.users u ON u.id = m.user_id
+WHERE m.is_admin = true
+ORDER BY m.created_at DESC;
