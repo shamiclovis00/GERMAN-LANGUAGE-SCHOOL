@@ -4,6 +4,7 @@ import { GraduationCap, Users, Clock, Award, BookOpen, ArrowRight, Star, MapPin,
 import { Button } from "@/components/ui/button";
 import heroImg from "@/assets/hero-classroom.jpg";
 import logo from "@/assets/logo.jpeg";
+import { upcomingIntake } from "@/config/site";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -27,6 +28,7 @@ const testimonials = [
 ];
 
 const Index = () => {
+  const intake = upcomingIntake();
   return (
     <div className="min-h-screen">
       {/* Hero */}
@@ -59,7 +61,7 @@ const Index = () => {
             </motion.p>
             <motion.div variants={fadeUp} custom={2.5} className="inline-flex items-center gap-2 bg-secondary/90 text-secondary-foreground px-5 py-2.5 rounded-full mb-8 font-bold text-base shadow-elevated animate-pulse">
               <Star className="w-5 h-5" />
-              New intake starting April 13, 2026 — Enroll Now!
+              {intake ? `New intake starting ${intake} — Enroll Now!` : "Enrolling now for our next intake!"}
             </motion.div>
             <motion.div variants={fadeUp} custom={3} className="flex flex-wrap gap-4">
               <Link to="/register">
@@ -265,7 +267,7 @@ const Index = () => {
           </h2>
           <div className="inline-flex items-center gap-2 bg-secondary/90 text-secondary-foreground px-6 py-3 rounded-full mb-8 font-bold text-lg shadow-elevated animate-pulse">
             <Star className="w-5 h-5" />
-            New intake starting April 13, 2026 — Secure your spot!
+            {intake ? `New intake starting ${intake} — Secure your spot!` : "Enrolling now — secure your spot in the next intake!"}
           </div>
           <div className="flex flex-wrap justify-center gap-4">
             <Link to="/register">

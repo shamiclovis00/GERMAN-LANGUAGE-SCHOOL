@@ -23,8 +23,24 @@ interface RegistrationData {
   class_mode: string;
 }
 
+// Sender must be on a domain verified in Resend. Set RESEND_FROM in the
+// function's secrets, e.g. "GLS M&K <noreply@your-verified-domain.com>".
+const FROM = Deno.env.get("RESEND_FROM") ?? "noreply@germanlanguageschool.com";
+const TO = Deno.env.get("REGISTRATION_EMAIL_TO") ?? "germanlanguageschoolkm@gmail.com";
+
+const escapeHtml = (value: unknown) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
 // Send email function using Resend
-async function sendEmail(data: RegistrationData) {
+async function sendEmail(raw: RegistrationData) {
+  const data = Object.fromEntries(
+    Object.entries(raw).map(([k, v]) => [k, escapeHtml(v)]),
+  ) as unknown as RegistrationData;
   const html = `
     <h2>New Registration Submission</h2>
     <p>A new student has registered for German Language School courses.</p>
@@ -42,14 +58,20 @@ async function sendEmail(data: RegistrationData) {
   `;
 
   try {
-    const response = await resend.emails.send({
-      from: "noreply@germanlanguageschool.com", // ⚠️ must be verified in Resend
-      to: "germanlanguageschoolkm@gmail.com",
-      subject: `New Registration: ${data.full_name}`,
+    // resend@2 returns { data, error } instead of throwing on API errors.
+    const { data: sent, error } = await resend.emails.send({
+      from: FROM,
+      to: TO,
+      subject: `New Registration: ${String(raw.full_name).replace(/[\r\n]+/g, " ").slice(0, 100)}`,
       html,
     });
 
-    console.log("Email sent:", response);
+    if (error) {
+      console.error("Resend rejected the email:", error);
+      return { success: false, message: "Email failed but registration captured" };
+    }
+
+    console.log("Email sent:", sent?.id);
 
     return {
       success: true,
@@ -89,7 +111,7 @@ serve(async (req) => {
     const result = await sendEmail(data);
 
     return new Response(JSON.stringify(result), {
-      status: 200,
+      status: result.success ? 200 : 502,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {

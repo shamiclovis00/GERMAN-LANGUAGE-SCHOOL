@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { WHATSAPP_NUMBER } from "@/config/site";
 
 const Contact = () => {
   const { toast } = useToast();
@@ -12,8 +13,19 @@ const Contact = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    toast({ title: "Message sent!", description: "We'll get back to you soon." });
-    setForm({ name: "", email: "", phone: "", message: "" });
+    const text = [
+      "Hello German Language School M&K,",
+      "",
+      form.message.trim(),
+      "",
+      `Name: ${form.name.trim()}`,
+      `Email: ${form.email.trim()}`,
+      form.phone.trim() ? `Phone: ${form.phone.trim()}` : null,
+    ].filter((line) => line !== null).join("\n");
+    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+    const win = window.open(url, "_blank", "noopener,noreferrer");
+    if (!win) window.location.href = url;
+    toast({ title: "Opening WhatsApp…", description: "Press send in WhatsApp to deliver your message to our team." });
   };
 
   return (
@@ -82,8 +94,11 @@ const Contact = () => {
                 <Input type="tel" placeholder="Phone Number" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
                 <Textarea placeholder="Your Message" rows={5} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} required />
                 <Button type="submit" className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-semibold" size="lg">
-                  Send Message
+                  Send via WhatsApp
                 </Button>
+                <p className="text-xs text-muted-foreground text-center">
+                  Your message opens in WhatsApp, ready to send to our team.
+                </p>
               </form>
             </div>
           </div>

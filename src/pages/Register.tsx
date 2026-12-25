@@ -7,8 +7,10 @@ import { useToast } from "@/hooks/use-toast";
 import { CheckCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { upcomingIntake } from "@/config/site";
 
 const Register = () => {
+  const intake = upcomingIntake();
   const { toast } = useToast();
   const { user } = useAuth();
   const [submitted, setSubmitted] = useState(false);
@@ -35,7 +37,7 @@ const Register = () => {
     } else {
       // Send registration details email to admin
       try {
-        await supabase.functions.invoke("send-registration-email", {
+        const { error: fnError } = await supabase.functions.invoke("send-registration-email", {
           body: {
             full_name: form.name,
             email: form.email,
@@ -45,6 +47,7 @@ const Register = () => {
             class_mode: form.mode,
           },
         });
+        if (fnError) console.error("Registration email failed:", fnError);
       } catch (emailError) {
         console.error("Failed to send email:", emailError);
         // Continue anyway, registration is already saved
@@ -76,7 +79,7 @@ const Register = () => {
           <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="font-display text-4xl md:text-5xl font-bold text-primary-foreground mb-4">
             Register Now
           </motion.h1>
-          <p className="text-primary-foreground/80 text-lg">Secure your spot in our next intake — April 13, 2026</p>
+          <p className="text-primary-foreground/80 text-lg">{intake ? `Secure your spot in our next intake — ${intake}` : "Secure your spot in our next intake"}</p>
         </div>
       </section>
 

@@ -20,6 +20,7 @@ import Dashboard from "./pages/Dashboard.tsx";
 import PlacementTest from "./pages/PlacementTest.tsx";
 import Assignments from "./pages/Assignments.tsx";
 import Admin from "./pages/Admin.tsx";
+import Teachers from "./pages/Teachers.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -45,6 +46,7 @@ const App = () => (
             <Route path="/placement-test" element={<PlacementTest />} />
             <Route path="/assignments" element={<Assignments />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/teachers" element={<Teachers />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <Footer />
