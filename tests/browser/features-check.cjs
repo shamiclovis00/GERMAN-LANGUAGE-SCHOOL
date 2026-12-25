@@ -3,13 +3,16 @@
 const path = require("path");
 const fs = require("fs");
 const [projectDir, outDir] = process.argv.slice(2);
-const { chromium } = require(path.join(projectDir, "node_modules", "playwright"));
+const { chromium } = require(path.resolve(projectDir, "node_modules", "playwright"));
 const BASE = "http://localhost:8080";
 const REF = "pfebumlfjqadipsgeupq";
 const ADMIN = "aaaaaaaa-0000-4000-8000-000000000001";
 const S1 = "bbbbbbbb-0000-4000-8000-000000000001";
 const S2 = "bbbbbbbb-0000-4000-8000-000000000002";
 fs.mkdirSync(outDir, { recursive: true });
+const BANK = JSON.parse(fs.readFileSync(path.join(projectDir, "supabase", "seed", "assessments.json"), "utf8"));
+const ALL = [...BANK.lessons.map((a) => ({ ...a, kind: "lesson" })), ...BANK.assignments.map((a) => ({ ...a, kind: "assignment" })), { ...BANK.placement, kind: "placement" }];
+const byId = (id) => ALL.find((a) => a.id === id);
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const sessionFor = (id, email) => {
@@ -28,7 +31,19 @@ function freshDb() {
       { id: S1, full_name: "Aline Uwase", phone: "+250788000001", level: "A1", requested_level: "A2", created_at: "2026-01-01", level_updated_by: null, level_updated_at: null },
       { id: S2, full_name: "Eric Mugisha", phone: "+250788000002", level: "B1", requested_level: null, created_at: "2026-01-01", level_updated_by: null, level_updated_at: null },
     ],
-    quiz: [{ id: "q1", user_id: S1, lesson_id: "A1-week-1", score: 9, total: 10, completed_at: "2026-12-01" }, { id: "q2", user_id: S2, lesson_id: "B1-week-1", score: 5, total: 10, completed_at: "2026-12-01" }],
+    quiz: [
+      { id: "q1", user_id: S1, lesson_id: "A1-week-1", score: 9, total: 10, completed_at: "2026-12-01", graded_on_server: true, assessment_id: "assignment:A1:0" },
+      { id: "q2", user_id: S2, lesson_id: "B1-week-1", score: 5, total: 10, completed_at: "2026-12-01", graded_on_server: true, assessment_id: "assignment:B1:0" },
+      { id: "q3", user_id: S1, lesson_id: "Old quiz", score: 10, total: 10, completed_at: "2026-06-01", graded_on_server: false, assessment_id: null },
+    ],
+    registrations: [
+      { id: "r1", user_id: S1, full_name: "Aline Uwase", email: "aline@test", phone: "+250788000001", level: "A2", preferred_time: "Morning", class_mode: "online", message: null, status: "approved", created_at: "2026-12-01T10:00:00Z", status_changed_by: ADMIN, status_changed_at: "2026-12-02T10:00:00Z" },
+      { id: "r2", user_id: null, full_name: "Jean Bosco", email: "jean@test", phone: "+250788000003", level: "A1", preferred_time: "Evening", class_mode: "in-person", message: null, status: "pending", created_at: "2026-12-03T10:00:00Z", status_changed_by: null, status_changed_at: null },
+    ],
+    chat: [
+      { id: "m1", user_id: S1, message: "Hallo, when does A2 start?", is_admin: false, created_at: "2026-12-20T09:00:00Z", read_by_admin_at: null, sender_id: S1 },
+      { id: "m2", user_id: S2, message: "Thanks!", is_admin: false, created_at: "2026-12-19T09:00:00Z", read_by_admin_at: "2026-12-19T10:00:00Z", sender_id: S2 },
+    ],
     certs: [
       { id: "c-legacy", user_id: S2, level: "B2", full_name: "Eric Mugisha", issued_at: "2026-05-01", status: "unverified", issued_by: null, revoked_at: null, verification_code: "GLS-2026-AAAAAAAAAA" },
       { id: "c-issued", user_id: S1, level: "A1", full_name: "Aline Uwase", issued_at: "2026-11-01", status: "issued", issued_by: ADMIN, revoked_at: null, verification_code: "GLS-2026-1234ABCDEF" },
@@ -49,10 +64,52 @@ async function open(browser, { viewport, who, db }) {
     const eq = (k) => (url.searchParams.get(k) || "").replace(/^eq\./, "");
     const p = url.pathname;
     db.calls.push({ method, p, body, q: url.search });
-    if (p.endsWith("/registrations") && method === "GET") return json([]);
+    if (p.endsWith("/registrations") && method === "GET") {
+      let rows = who === ADMIN ? db.registrations : db.registrations.filter((r) => r.user_id === who);
+      if (eq("user_id")) rows = rows.filter((r) => r.user_id === eq("user_id"));
+      return json(rows);
+    }
+    if (p.endsWith("/chat_messages")) {
+      if (method === "GET") return json(who === ADMIN ? db.chat : db.chat.filter((m) => m.user_id === who));
+      if (method === "POST") {
+        if (who !== ADMIN && body.is_admin) return json({ message: "denied" }, 403);
+        const row = { id: `m${db.chat.length + 1}`, ...body, created_at: new Date().toISOString(), sender_id: who, read_by_admin_at: body.is_admin ? new Date().toISOString() : null };
+        db.chat.push(row);
+        return json(single ? row : [row], 201);
+      }
+    }
+    if (p.endsWith("/rpc/mark_conversation_read")) {
+      if (who !== ADMIN) return json({ message: "Only administrators can do this" }, 403);
+      let n = 0; for (const m of db.chat) if (m.user_id === body._student && !m.is_admin && !m.read_by_admin_at) { m.read_by_admin_at = new Date().toISOString(); n++; }
+      return json(n);
+    }
+    if (p.endsWith("/rpc/get_assessment")) {
+      const a = byId(body._assessment);
+      if (!a || a.kind === "assignment") return json([]);
+      return json(a.questions.map((q, i) => ({ q_position: i, prompt: q.question, options: q.options, level: q.level ?? a.level })));
+    }
+    if (p.endsWith("/rpc/get_weekly_assignment")) {
+      if (!who) return json({ message: "Sign in to see your assignment" }, 401);
+      const lvl = db.profiles.find((x) => x.id === who)?.level ?? "A1";
+      const a = ALL.find((x) => x.kind === "assignment" && x.level === lvl);
+      if (!a) return json([]);
+      const wk = `${lvl}-week-1`;
+      return json([{ assessment_id: a.id, title: a.title, level: lvl, week_key: wk, expires_at: new Date(Date.now() + 3 * 864e5).toISOString(), already_done: db.quiz.some((r) => r.user_id === who && r.lesson_id === wk && r.graded_on_server && r.id.startsWith("srv")), questions: a.questions.map((q, i) => ({ position: i, prompt: q.question, options: q.options })) }]);
+    }
+    if (p.endsWith("/rpc/submit_assessment")) {
+      const a = byId(body._assessment);
+      const key = a.questions.map((q) => q.correct);
+      if (body._answers.length !== key.length) return json({ message: `Expected ${key.length} answers` }, 400);
+      const score = key.filter((k, i) => body._answers[i] === k).length, n = key.length;
+      const rec = a.kind === "placement" ? (score * 4 <= n ? "A1" : score * 2 <= n ? "A2" : score * 4 <= n * 3 ? "B1" : "B2") : null;
+      const lvls = ["A1", "A2", "B1", "B2"];
+      const nxt = a.kind === "assignment" && score * 100 >= n * 80 ? lvls[lvls.indexOf(a.level) + 1] ?? null : null;
+      if (who) db.quiz.push({ id: `srv${db.quiz.length}`, user_id: who, lesson_id: a.kind === "assignment" ? `${a.level}-week-1` : a.title, score, total: n, graded_on_server: true, assessment_id: a.id, completed_at: new Date().toISOString() });
+      return json([{ score, total: n, correct: key, recommended_level: rec, qualifies_for: nxt }]);
+    }
     if (p.endsWith("/user_roles")) return who === ADMIN ? json({ role: "admin" }) : json(null, 406);
     if (p.endsWith("/profiles")) {
-      if (method === "GET") { let rows = db.profiles; if (eq("id")) rows = rows.filter((r) => r.id === eq("id")); return json(single ? rows[0] ?? null : rows); }
+      if (method === "GET") { let rows = db.profiles; const idf = url.searchParams.get("id") || ""; if (idf.startsWith("in.(")) { const ids = idf.slice(4, -1).split(","); rows = rows.filter((r) => ids.includes(r.id)); } else if (eq("id")) rows = rows.filter((r) => r.id === eq("id")); return json(single ? rows[0] ?? null : rows); }
       if (method === "PATCH") {
         const id = eq("id");
         if (who !== ADMIN && "level" in body) return json({ message: "Only administrators can change the official level" }, 403);
@@ -62,7 +119,7 @@ async function open(browser, { viewport, who, db }) {
     }
     if (p.endsWith("/quiz_results")) {
       if (method === "GET") { let rows = db.quiz; if (eq("user_id")) rows = rows.filter((r) => r.user_id === eq("user_id")); if (eq("lesson_id")) rows = rows.filter((r) => r.lesson_id === eq("lesson_id")); return json(rows); }
-      if (method === "POST") { db.quiz.push({ id: "qn", ...body }); return json(null, 201); }
+      if (method === "POST") { db.unexpected.push("POST quiz_results"); return json({ message: "denied" }, 403); }
     }
     if (p.endsWith("/certificates")) {
       if (method === "GET") {
@@ -88,8 +145,8 @@ async function open(browser, { viewport, who, db }) {
       const row = db.certs.find((c) => c.id === body._certificate); row.status = "revoked"; return json(row);
     }
     if (p.endsWith("/rpc/verify_certificate")) {
-      const c = db.certs.find((x) => x.verification_code === String(body._code).trim().toUpperCase() && x.status !== "unverified");
-      return json(c ? [{ full_name: c.full_name, level: c.level, issued_at: c.issued_at, status: c.status }] : []);
+      const c = db.certs.find((x) => x.verification_code === String(body._code).trim().toUpperCase());
+      return json(c ? [{ full_name: c.status === "unverified" ? null : c.full_name, level: c.level, issued_at: c.issued_at, status: c.status }] : []);
     }
     if (p.includes("/realtime/")) return route.abort();
     db.unexpected.push(`${method} ${p}`);
@@ -173,12 +230,16 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
     await page.goto(`${BASE}/placement-test`, { waitUntil: "domcontentloaded" });
     await page.getByText("Question 1 of 20").waitFor({ timeout: 10000 });
     for (let i = 0; i < 20; i++) {
-      await page.getByRole("button", { name: /^A\s/ }).click();
+      await page.getByRole("radio", { name: /^A\s/ }).click();
       const next = page.getByRole("button", { name: /Next Question|See My Results/ });
       const label = await next.innerText();
       await next.click();
       if (label.includes("See My Results")) break;
     }
+    check("Placement result shows the server's recommendation", await page.getByText("Your recommended level is").waitFor({ timeout: 5000 }).then(() => true, () => false));
+    const sub = db.calls.find((c) => c.p.endsWith("/rpc/submit_assessment"));
+    check("Placement test is graded by the server (20 answers sent)", !!sub && sub.body._assessment === "placement" && sub.body._answers.length === 20, String(JSON.stringify(sub?.body)));
+    check("Answer review appears only after submitting", await page.getByText("Review answers").isVisible());
     const saved = await toast(page, "saved as your requested level");
     if (!saved) { await page.screenshot({ path: path.join(outDir, "placement-debug.png") }); console.log("debug url", page.url(), "calls", JSON.stringify(db.calls.map(c=>c.method+" "+c.p))); }
     const patch = db.calls.find((c) => c.method === "PATCH" && c.p.endsWith("/profiles"));
@@ -197,9 +258,130 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
     await page.screenshot({ path: path.join(outDir, `verify-${tag}.png`), fullPage: true });
     await page.getByLabel("Certificate number").fill("GLS-2026-AAAAAAAAAA");
     await page.getByRole("button", { name: /Verify/ }).click();
-    check(`[${tag}] Unverified legacy number is not accepted`, await page.getByText("No certificate found").waitFor({ timeout: 5000 }).then(() => true, () => false));
+    check(`[${tag}] Old unapproved certificate shows 'Not officially issued', no name`, await page.getByText("Not officially issued").waitFor({ timeout: 5000 }).then(() => true, () => false) && !(await page.getByText("Eric Mugisha").count()));
+    await page.getByLabel("Certificate number").fill("GLS-2026-0000000000");
+    await page.getByRole("button", { name: /Verify/ }).click();
+    check(`[${tag}] Unknown number shows 'No certificate found'`, await page.getByText("No certificate found").waitFor({ timeout: 5000 }).then(() => true, () => false));
+    check(`[${tag}] Verify page states certificates are internal (not Goethe/ÖSD)`, await page.getByText(/not a Goethe-Institut, ÖSD or telc/).isVisible());
     if (tag === "mobile") check("[mobile] Verify page: no sideways scroll", await noOverflow(page));
     check(`[${tag}] Verify page: no JS errors`, errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // ── Lessons: guest takes a quiz, graded by the server, nothing saved ──
+  {
+    const db = freshDb();
+    const { ctx, page, errors } = await open(browser, { viewport: mobile, who: null, db });
+    await page.goto(`${BASE}/lessons`, { waitUntil: "domcontentloaded" });
+    const lesson = BANK.lessons[0];
+    await page.getByRole("button", { name: new RegExp(lesson.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }).first().click();
+    await page.getByText("Quiz: Question 1/").waitFor({ timeout: 8000 });
+    for (let i = 0; i < lesson.questions.length; i++) {
+      await page.getByRole("radio").nth(lesson.questions[i].correct).click();
+      const btn = page.getByRole("button", { name: /Next Question|See Results/ });
+      const label = await btn.innerText();
+      await btn.click();
+      if (label.includes("See Results")) break;
+    }
+    check("Lesson quiz: perfect answers scored by server", await page.getByText(`${lesson.questions.length}/${lesson.questions.length} (100%)`).waitFor({ timeout: 5000 }).then(() => true, () => false));
+    check("Lesson quiz: browser never writes quiz_results", !db.unexpected.includes("POST quiz_results") && !db.calls.some((c) => c.p.endsWith("/quiz_results") && c.method !== "GET"));
+    check("[mobile] Lessons: no sideways scroll", await noOverflow(page));
+    check("Lessons: no JS errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // ── Weekly assignment: one attempt, suggestion only ──
+  {
+    const db = freshDb();
+    const { ctx, page, errors } = await open(browser, { viewport: desktop, who: S1, db });
+    await page.goto(`${BASE}/assignments`, { waitUntil: "domcontentloaded" });
+    const a = BANK.assignments.find((x) => x.level === "A1");
+    await page.getByText(a.title).waitFor({ timeout: 8000 });
+    for (let i = 0; i < a.questions.length; i++) {
+      await page.getByRole("radio").nth(a.questions[i].correct).click();
+      const btn = page.getByRole("button", { name: /Next Question|Submit Assignment/ });
+      const label = await btn.innerText();
+      await btn.click();
+      if (label.includes("Submit")) break;
+    }
+    check("Assignment: 80%+ suggests next level, teacher decides", await page.getByText(/You may be ready for A2\. Your teacher will review/).waitFor({ timeout: 5000 }).then(() => true, () => false));
+    check("Assignment: official level not changed by the browser", !db.calls.some((c) => c.p.endsWith("/profiles") && c.method === "PATCH"));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    check("Assignment: second visit shows 'already completed'", await page.getByText("You've already completed this week's assignment", { exact: false }).waitFor({ timeout: 8000 }).then(() => true, () => false));
+    check("Assignment: no JS errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // ── Student dashboard: registrations + unverified old results ──
+  {
+    const db = freshDb();
+    const { ctx, page, errors } = await open(browser, { viewport: mobile, who: S1, db });
+    await page.goto(`${BASE}/dashboard`, { waitUntil: "domcontentloaded" });
+    check("Dashboard lists my registration with status", await page.getByText("My course registrations").waitFor({ timeout: 8000 }).then(() => true, () => false) && await page.getByText("approved", { exact: true }).isVisible());
+    check("Dashboard marks old browser-scored results as not verified", await page.getByText("(older result, not verified)").isVisible());
+    check("[mobile] Dashboard: no sideways scroll", await noOverflow(page));
+    check("Dashboard: no JS errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // ── Admin: registrations search/filter/audit and live chat ──
+  for (const viewport of [desktop, mobile]) {
+    const tag = viewport === desktop ? "desktop" : "mobile";
+    const db = freshDb();
+    const { ctx, page, errors } = await open(browser, { viewport, who: ADMIN, db });
+    await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    await vis(page.getByText("Jean Bosco")).waitFor({ timeout: 10000 });
+    check(`[${tag}] Registration shows who changed status`, await vis(page.getByText(/by Admin User/)).waitFor({ timeout: 5000 }).then(() => true, () => false));
+    await page.getByLabel("Search registrations").fill("jean");
+    check(`[${tag}] Search filters registrations`, (await page.getByText("Aline Uwase").filter({ visible: true }).count()) === 0 && await vis(page.getByText("Jean Bosco")).isVisible());
+    await page.getByLabel("Search registrations").fill("");
+    await page.getByLabel("Filter by status").click();
+    await page.getByRole("option", { name: "approved" }).click();
+    check(`[${tag}] Status filter works`, (await page.getByText("Jean Bosco").filter({ visible: true }).count()) === 0 && await vis(page.getByText("Aline Uwase")).isVisible());
+
+    const chatTab = page.getByRole("tab", { name: /Live chat/ });
+    check(`[${tag}] Chat tab shows unread count`, /1/.test(await chatTab.innerText()));
+    await chatTab.click();
+    await vis(page.getByRole("button", { name: /Aline Uwase/ })).click();
+    check(`[${tag}] Opening a conversation shows messages`, await vis(page.getByText("Hallo, when does A2 start?")).isVisible());
+    await page.waitForTimeout(300);
+    check(`[${tag}] Opening marks it read (server call)`, db.calls.some((c) => c.p.endsWith("/rpc/mark_conversation_read") && c.body._student === S1));
+    await page.getByLabel("Reply", { exact: true }).fill("Im Januar!");
+    await page.getByRole("button", { name: "Send reply" }).click();
+    check(`[${tag}] Admin reply is sent as admin to that student`, await vis(page.getByText("Im Januar!")).waitFor({ timeout: 5000 }).then(() => true, () => false) && db.chat.some((m) => m.message === "Im Januar!" && m.is_admin && m.user_id === S1));
+    await page.screenshot({ path: path.join(outDir, `admin-chat-${tag}.png`), fullPage: true });
+    if (tag === "mobile") check("[mobile] Admin chat: no sideways scroll", await noOverflow(page));
+    check(`[${tag}] Admin chat: no JS errors`, errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // ── Student live chat: sends own message, failures are shown ──
+  {
+    const db = freshDb();
+    const { ctx, page, errors } = await open(browser, { viewport: mobile, who: S2, db });
+    await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Live chat" }).click();
+    await page.getByLabel("Message", { exact: true }).fill("Guten Tag");
+    await page.getByRole("button", { name: "Send message" }).click();
+    check("Student chat: message saved as student (is_admin=false)", await page.getByText("Guten Tag").waitFor({ timeout: 5000 }).then(() => true, () => false) && db.chat.some((m) => m.message === "Guten Tag" && m.user_id === S2 && !m.is_admin));
+    check("Student chat: no JS errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // ── Password reset ──
+  {
+    const db = freshDb();
+    const { ctx, page, errors } = await open(browser, { viewport: mobile, who: null, db });
+    await page.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Forgot your password?" }).click();
+    await page.getByLabel("Email address").fill("s@test");
+    await page.getByRole("button", { name: "Send reset link" }).click();
+    await page.waitForTimeout(800);
+    const rec = db.calls.find((c) => c.p.endsWith("/auth/v1/recover"));
+    check("Forgot password calls Supabase recover with /reset-password redirect", !!rec && /redirect_to=.*reset-password/.test(decodeURIComponent(rec.q)), rec ? rec.q : "no call");
+    await page.goto(`${BASE}/reset-password`, { waitUntil: "domcontentloaded" });
+    check("Reset page without a valid link says so", await page.getByText("invalid or has expired").waitFor({ timeout: 6000 }).then(() => true, () => false));
+    check("Password reset: no JS errors", errors.length === 0, errors.join("; "));
     await ctx.close();
   }
 

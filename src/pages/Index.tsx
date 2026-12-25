@@ -44,7 +44,7 @@ const Index = () => {
             className="max-w-2xl"
           >
             <motion.div variants={fadeUp} custom={0} className="flex items-center gap-4 mb-6">
-              <img src={logo} alt="German Language School M&K" className="w-16 h-16 rounded-xl object-cover shadow-elevated" />
+              <img src={logo} alt="German Language School logo" className="w-16 h-16 rounded-xl object-cover shadow-elevated" />
               <div className="flex items-center gap-2">
                 <span className="inline-block w-3 h-5 bg-german-black rounded-sm" />
                 <span className="inline-block w-3 h-5 bg-german-red rounded-sm" />
@@ -126,7 +126,7 @@ const Index = () => {
         <div className="container mx-auto px-4">
           <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} className="text-center mb-16">
             <motion.h2 variants={fadeUp} custom={0} className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">
-              Why Choose <span className="text-primary">GLS M&K</span>?
+              Why Choose <span className="text-primary">German Language School</span>?
             </motion.h2>
             <motion.p variants={fadeUp} custom={1} className="text-muted-foreground max-w-xl mx-auto">
               We provide the best German learning experience in Rwanda with proven results.

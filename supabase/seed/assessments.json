@@ -1,0 +1,863 @@
+{
+  "lessons": [
+    {
+      "id": "lesson:German Alphabet – Full Guide",
+      "title": "German Alphabet – Full Guide",
+      "level": "A1",
+      "questions": [
+        {
+          "question": "How many letters are in the German alphabet?",
+          "options": [
+            "26",
+            "30",
+            "28",
+            "24"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "What is the special German letter 'ß' called?",
+          "options": [
+            "Eszett",
+            "Umlaut",
+            "Doppel-S",
+            "Beta"
+          ],
+          "correct": 0
+        },
+        {
+          "question": "Which letters have Umlaut versions in German?",
+          "options": [
+            "A, O, U",
+            "E, I, O",
+            "A, E, I",
+            "O, U, I"
+          ],
+          "correct": 0
+        },
+        {
+          "question": "How is the German letter 'V' typically pronounced?",
+          "options": [
+            "Like English V",
+            "Like English F",
+            "Like English W",
+            "Like English B"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "What sound does 'Z' make in German?",
+          "options": [
+            "Like English Z",
+            "Like 'ts'",
+            "Like 'sh'",
+            "Like 'th'"
+          ],
+          "correct": 1
+        }
+      ]
+    },
+    {
+      "id": "lesson:Pronunciation Practice",
+      "title": "Pronunciation Practice",
+      "level": "A1",
+      "questions": [
+        {
+          "question": "How is 'ch' pronounced in 'ich'?",
+          "options": [
+            "Like 'k'",
+            "Like 'sh'",
+            "A soft hissing sound",
+            "Like 'ch' in 'church'"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "The German 'W' sounds like which English letter?",
+          "options": [
+            "W",
+            "V",
+            "F",
+            "U"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "How is 'ei' pronounced in German?",
+          "options": [
+            "Like 'ee'",
+            "Like 'eye'",
+            "Like 'ay'",
+            "Like 'oy'"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "What sound does 'eu' make in German?",
+          "options": [
+            "Like 'ew'",
+            "Like 'oy'",
+            "Like 'oo'",
+            "Like 'ay'"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "How is 'sch' pronounced?",
+          "options": [
+            "Like 'sk'",
+            "Like 'sh'",
+            "Like 'ch'",
+            "Like 'sch'"
+          ],
+          "correct": 1
+        }
+      ]
+    },
+    {
+      "id": "lesson:Numbers 1–100 in German",
+      "title": "Numbers 1–100 in German",
+      "level": "A1",
+      "questions": [
+        {
+          "question": "What is 'dreizehn' in English?",
+          "options": [
+            "30",
+            "3",
+            "13",
+            "33"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "How do you say 25 in German?",
+          "options": [
+            "Zweifünf",
+            "Fünfundzwanzig",
+            "Zwanzigfünf",
+            "Fünfzwanzig"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "What is 'siebzig' in English?",
+          "options": [
+            "17",
+            "7",
+            "70",
+            "77"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "How do you say 100 in German?",
+          "options": [
+            "Hundert",
+            "Tausend",
+            "Zehnzehn",
+            "Hunder"
+          ],
+          "correct": 0
+        },
+        {
+          "question": "What is 'achtundvierzig' in English?",
+          "options": [
+            "84",
+            "48",
+            "44",
+            "88"
+          ],
+          "correct": 1
+        }
+      ]
+    },
+    {
+      "id": "lesson:Articles: der, die, das",
+      "title": "Articles: der, die, das",
+      "level": "A1–A2",
+      "questions": [
+        {
+          "question": "Which article is used for masculine nouns?",
+          "options": [
+            "die",
+            "das",
+            "der",
+            "den"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "'Die Frau' means:",
+          "options": [
+            "The man",
+            "The child",
+            "The woman",
+            "The house"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "Which article is used for neuter nouns?",
+          "options": [
+            "der",
+            "die",
+            "das",
+            "dem"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "What is the plural article in German?",
+          "options": [
+            "der",
+            "die",
+            "das",
+            "den"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "'Das Kind' means:",
+          "options": [
+            "The man",
+            "The child",
+            "The woman",
+            "The dog"
+          ],
+          "correct": 1
+        }
+      ]
+    },
+    {
+      "id": "lesson:Present Tense Verbs",
+      "title": "Present Tense Verbs",
+      "level": "A1–A2",
+      "questions": [
+        {
+          "question": "What is the correct form: 'Ich ___ Deutsch' (lernen)?",
+          "options": [
+            "lernt",
+            "lerne",
+            "lernen",
+            "lernst"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "'Er spricht Deutsch' means:",
+          "options": [
+            "He writes German",
+            "He speaks German",
+            "He reads German",
+            "He learns German"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "Complete: 'Du ___ Kaffee' (trinken)",
+          "options": [
+            "trinkt",
+            "trinke",
+            "trinkst",
+            "trinken"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "What is 'wir gehen' in English?",
+          "options": [
+            "We go",
+            "We come",
+            "We stay",
+            "We run"
+          ],
+          "correct": 0
+        },
+        {
+          "question": "Complete: 'Sie (she) ___ ein Buch' (lesen)",
+          "options": [
+            "lest",
+            "lese",
+            "liest",
+            "lesen"
+          ],
+          "correct": 2
+        }
+      ]
+    },
+    {
+      "id": "lesson:At the Restaurant",
+      "title": "At the Restaurant",
+      "level": "A2–B1",
+      "questions": [
+        {
+          "question": "How do you say 'I would like...' in German?",
+          "options": [
+            "Ich möchte...",
+            "Ich will...",
+            "Ich brauche...",
+            "Ich habe..."
+          ],
+          "correct": 0
+        },
+        {
+          "question": "'Die Rechnung, bitte' means:",
+          "options": [
+            "The menu, please",
+            "The bill, please",
+            "The food, please",
+            "The drink, please"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "How do you say 'Enjoy your meal!' in German?",
+          "options": [
+            "Guten Appetit!",
+            "Prost!",
+            "Danke schön!",
+            "Bitte schön!"
+          ],
+          "correct": 0
+        },
+        {
+          "question": "What does 'Herr Ober' mean?",
+          "options": [
+            "Mr. Chef",
+            "Waiter",
+            "Manager",
+            "Friend"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "'Ich hätte gern ein Wasser' means:",
+          "options": [
+            "I have water",
+            "I need water",
+            "I would like a water",
+            "I drink water"
+          ],
+          "correct": 2
+        }
+      ]
+    }
+  ],
+  "assignments": [
+    {
+      "id": "assignment:A1:0",
+      "level": "A1",
+      "slot": 0,
+      "title": "Week: Greetings & Introductions",
+      "questions": [
+        {
+          "question": "How do you say 'Hello' formally?",
+          "options": [
+            "Hallo",
+            "Guten Tag",
+            "Tschüss",
+            "Morgen"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "'Wie heißt du?' asks for your:",
+          "options": [
+            "Age",
+            "Name",
+            "Job",
+            "Address"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "What does 'Danke' mean?",
+          "options": [
+            "Sorry",
+            "Please",
+            "Thank you",
+            "Goodbye"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "'Woher kommst du?' means:",
+          "options": [
+            "How old are you?",
+            "Where are you from?",
+            "What do you do?",
+            "Where do you live?"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "Which is a farewell?",
+          "options": [
+            "Guten Morgen",
+            "Bitte",
+            "Auf Wiedersehen",
+            "Entschuldigung"
+          ],
+          "correct": 2
+        }
+      ]
+    },
+    {
+      "id": "assignment:A1:1",
+      "level": "A1",
+      "slot": 1,
+      "title": "Week: Colors & Objects",
+      "questions": [
+        {
+          "question": "'Rot' means:",
+          "options": [
+            "Blue",
+            "Green",
+            "Red",
+            "Yellow"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "What color is 'Schwarz'?",
+          "options": [
+            "White",
+            "Black",
+            "Gray",
+            "Brown"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "'Der Tisch' means:",
+          "options": [
+            "The chair",
+            "The table",
+            "The door",
+            "The wall"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "What is 'das Fenster'?",
+          "options": [
+            "The floor",
+            "The ceiling",
+            "The window",
+            "The lamp"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "'Blau' is:",
+          "options": [
+            "Blue",
+            "Brown",
+            "Pink",
+            "Orange"
+          ],
+          "correct": 0
+        }
+      ]
+    },
+    {
+      "id": "assignment:A2:0",
+      "level": "A2",
+      "slot": 0,
+      "title": "Week: Daily Routines",
+      "questions": [
+        {
+          "question": "'Ich stehe um 7 Uhr auf' means:",
+          "options": [
+            "I eat at 7",
+            "I sleep at 7",
+            "I wake up at 7",
+            "I leave at 7"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "What does 'frühstücken' mean?",
+          "options": [
+            "To have dinner",
+            "To have breakfast",
+            "To cook",
+            "To shop"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "'Ich dusche mich' — 'sich duschen' is:",
+          "options": [
+            "Reflexive verb",
+            "Modal verb",
+            "Irregular verb",
+            "Passive verb"
+          ],
+          "correct": 0
+        },
+        {
+          "question": "'Abends' means:",
+          "options": [
+            "In the morning",
+            "At noon",
+            "In the evening",
+            "At night"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "Complete: 'Ich ___ jeden Tag zur Arbeit.' (fahren)",
+          "options": [
+            "fährt",
+            "fahre",
+            "fahren",
+            "fuhr"
+          ],
+          "correct": 1
+        }
+      ]
+    },
+    {
+      "id": "assignment:B1:0",
+      "level": "B1",
+      "slot": 0,
+      "title": "Week: Expressing Opinions",
+      "questions": [
+        {
+          "question": "'Meiner Meinung nach' means:",
+          "options": [
+            "In my opinion",
+            "According to studies",
+            "Generally speaking",
+            "Without doubt"
+          ],
+          "correct": 0
+        },
+        {
+          "question": "Which conjunction means 'because'?",
+          "options": [
+            "obwohl",
+            "weil",
+            "aber",
+            "oder"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "'Ich finde, dass...' requires:",
+          "options": [
+            "Verb second position",
+            "Verb at end",
+            "No verb",
+            "Two verbs"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "'Einerseits... andererseits' means:",
+          "options": [
+            "First... then",
+            "On one hand... on the other",
+            "Both... and",
+            "Neither... nor"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "'Es kommt darauf an' means:",
+          "options": [
+            "It's coming",
+            "It depends",
+            "It's expensive",
+            "It's important"
+          ],
+          "correct": 1
+        }
+      ]
+    },
+    {
+      "id": "assignment:B2:0",
+      "level": "B2",
+      "slot": 0,
+      "title": "Week: Advanced Grammar",
+      "questions": [
+        {
+          "question": "Konjunktiv II of 'sein':",
+          "options": [
+            "wäre",
+            "würde sein",
+            "sei",
+            "ist"
+          ],
+          "correct": 0
+        },
+        {
+          "question": "'Nachdem er gegessen hatte, ___ er.'",
+          "options": [
+            "geht",
+            "ging",
+            "gehen",
+            "gegangen"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "Passive voice: 'Das Buch wird ___.'",
+          "options": [
+            "lesen",
+            "gelesen",
+            "las",
+            "liest"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "'Je... desto' structure requires:",
+          "options": [
+            "Comparative forms",
+            "Superlative forms",
+            "Infinitive",
+            "Past participle"
+          ],
+          "correct": 0
+        },
+        {
+          "question": "'Lassen + Infinitiv' expresses:",
+          "options": [
+            "Permission or causation",
+            "Obligation",
+            "Possibility",
+            "Hope"
+          ],
+          "correct": 0
+        }
+      ]
+    }
+  ],
+  "placement": {
+    "id": "placement",
+    "questions": [
+      {
+        "level": "A1",
+        "question": "How do you say 'Good morning' in German?",
+        "options": [
+          "Guten Abend",
+          "Guten Morgen",
+          "Gute Nacht",
+          "Guten Tag"
+        ],
+        "correct": 1
+      },
+      {
+        "level": "A1",
+        "question": "What does 'Ich heiße Anna' mean?",
+        "options": [
+          "I am from Anna",
+          "I like Anna",
+          "My name is Anna",
+          "I see Anna"
+        ],
+        "correct": 2
+      },
+      {
+        "level": "A1",
+        "question": "Which is the correct article for 'Buch' (book)?",
+        "options": [
+          "der",
+          "die",
+          "das",
+          "den"
+        ],
+        "correct": 2
+      },
+      {
+        "level": "A1",
+        "question": "How do you say the number 7 in German?",
+        "options": [
+          "sechs",
+          "sieben",
+          "acht",
+          "neun"
+        ],
+        "correct": 1
+      },
+      {
+        "level": "A1",
+        "question": "Complete: 'Ich ___ aus Ruanda.' (I am from Rwanda)",
+        "options": [
+          "bist",
+          "bin",
+          "ist",
+          "sind"
+        ],
+        "correct": 1
+      },
+      {
+        "level": "A2",
+        "question": "What is the past tense of 'gehen' (to go)?",
+        "options": [
+          "gegangt",
+          "gegangen",
+          "gegeht",
+          "gehte"
+        ],
+        "correct": 1
+      },
+      {
+        "level": "A2",
+        "question": "'Ich möchte einen Kaffee bestellen' means:",
+        "options": [
+          "I made a coffee",
+          "I would like to order a coffee",
+          "I drink coffee daily",
+          "I don't like coffee"
+        ],
+        "correct": 1
+      },
+      {
+        "level": "A2",
+        "question": "Which preposition uses Dativ? 'Ich bin ___ Hause.'",
+        "options": [
+          "in",
+          "auf",
+          "zu",
+          "an"
+        ],
+        "correct": 2
+      },
+      {
+        "level": "A2",
+        "question": "What does 'Geschwister' mean?",
+        "options": [
+          "Parents",
+          "Siblings",
+          "Friends",
+          "Grandparents"
+        ],
+        "correct": 1
+      },
+      {
+        "level": "A2",
+        "question": "Choose the correct sentence:",
+        "options": [
+          "Ich habe gestern ins Kino gegangen.",
+          "Ich bin gestern ins Kino gegangen.",
+          "Ich war gestern ins Kino gegangen.",
+          "Ich hatte gestern ins Kino gegangen."
+        ],
+        "correct": 1
+      },
+      {
+        "level": "B1",
+        "question": "Complete: 'Wenn ich reich ___, würde ich reisen.'",
+        "options": [
+          "wäre",
+          "bin",
+          "war",
+          "sei"
+        ],
+        "correct": 0
+      },
+      {
+        "level": "B1",
+        "question": "What is a 'Nebensatz'?",
+        "options": [
+          "Main clause",
+          "Subordinate clause",
+          "Question",
+          "Imperative"
+        ],
+        "correct": 1
+      },
+      {
+        "level": "B1",
+        "question": "'Er hat sich über das Geschenk gefreut' — 'sich freuen über' requires:",
+        "options": [
+          "Nominativ",
+          "Genitiv",
+          "Dativ",
+          "Akkusativ"
+        ],
+        "correct": 3
+      },
+      {
+        "level": "B1",
+        "question": "Which is correct? 'Das Buch, ___ ich lese, ist spannend.'",
+        "options": [
+          "der",
+          "die",
+          "das",
+          "dem"
+        ],
+        "correct": 2
+      },
+      {
+        "level": "B1",
+        "question": "What does 'obwohl' mean?",
+        "options": [
+          "because",
+          "although",
+          "therefore",
+          "before"
+        ],
+        "correct": 1
+      },
+      {
+        "level": "B2",
+        "question": "'Je mehr man übt, ___ besser wird man.'",
+        "options": [
+          "so",
+          "desto",
+          "als",
+          "wie"
+        ],
+        "correct": 1
+      },
+      {
+        "level": "B2",
+        "question": "What is the Konjunktiv II of 'können'?",
+        "options": [
+          "konnte",
+          "könnte",
+          "kann",
+          "gekonnt"
+        ],
+        "correct": 1
+      },
+      {
+        "level": "B2",
+        "question": "Choose the correct passive: 'Das Haus ___ letztes Jahr gebaut.'",
+        "options": [
+          "hat",
+          "ist",
+          "wurde",
+          "wird"
+        ],
+        "correct": 2
+      },
+      {
+        "level": "B2",
+        "question": "'Anstatt zu arbeiten, ___ er den ganzen Tag.'",
+        "options": [
+          "schlief",
+          "schlafen",
+          "geschlafen",
+          "schlafend"
+        ],
+        "correct": 0
+      },
+      {
+        "level": "B2",
+        "question": "What does 'Es lässt sich nicht leugnen' mean?",
+        "options": [
+          "It can be repeated",
+          "It cannot be denied",
+          "It should be forgotten",
+          "It must be changed"
+        ],
+        "correct": 1
+      }
+    ]
+  }
+}

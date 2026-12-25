@@ -24,7 +24,7 @@ interface RegistrationData {
 }
 
 // Sender must be on a domain verified in Resend. Set RESEND_FROM in the
-// function's secrets, e.g. "GLS M&K <noreply@your-verified-domain.com>".
+// function's secrets, e.g. "German Language School <noreply@your-verified-domain.com>".
 const FROM = Deno.env.get("RESEND_FROM") ?? "noreply@germanlanguageschool.com";
 const TO = Deno.env.get("REGISTRATION_EMAIL_TO") ?? "germanlanguageschoolkm@gmail.com";
 

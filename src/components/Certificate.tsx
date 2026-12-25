@@ -1,3 +1,4 @@
+import { CERTIFICATE_DISCLAIMER } from "@/config/site";
 import { useState } from "react";
 import { Award, Download, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -41,16 +42,17 @@ export const IssuedCertificates = ({ certificates }: { certificates: Certificate
               </Link>
             </div>
             <div className="flex gap-2 shrink-0">
-              <Button size="sm" onClick={() => png(c)} disabled={busy === c.id} className="bg-secondary text-secondary-foreground hover:bg-secondary/90">
+              <Button size="sm" aria-label={`Download level ${c.level} certificate as PNG`} onClick={() => png(c)} disabled={busy === c.id} className="bg-secondary text-secondary-foreground hover:bg-secondary/90">
                 <Download className="w-4 h-4 mr-1" /> PNG
               </Button>
-              <Button size="sm" variant="outline" onClick={() => downloadCertificateSvg(c)}>
+              <Button size="sm" variant="outline" onClick={() => downloadCertificateSvg(c)} aria-label={`Download level ${c.level} certificate as SVG`}>
                 SVG
               </Button>
             </div>
           </li>
         ))}
       </ul>
+      <p className="text-xs text-muted-foreground mt-3">{CERTIFICATE_DISCLAIMER}</p>
     </div>
   );
 };

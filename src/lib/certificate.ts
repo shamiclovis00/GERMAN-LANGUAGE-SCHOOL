@@ -1,10 +1,11 @@
+import { SITE_URL } from "@/config/site";
 import type { Tables } from "@/integrations/supabase/types";
 
 export type CertificateRow = Tables<"certificates">;
 
 export const LEVELS = ["A1", "A2", "B1", "B2"] as const;
 
-export const verifyUrl = (code: string) => `${window.location.origin}/verify?code=${encodeURIComponent(code)}`;
+export const verifyUrl = (code: string) => `${SITE_URL}/verify?code=${encodeURIComponent(code)}`;
 
 const escapeXml = (str: string) =>
   str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -25,7 +26,7 @@ export const certificateSvg = (cert: Pick<CertificateRow, "full_name" | "level" 
   <rect width="${W}" height="${H}" fill="url(#bg)"/>
   <rect x="20" y="20" width="${W - 40}" height="${H - 40}" rx="8" fill="none" stroke="#c9a84c" stroke-width="3"/>
   <rect x="30" y="30" width="${W - 60}" height="${H - 60}" rx="6" fill="none" stroke="#c9a84c" stroke-width="1" opacity="0.5"/>
-  <text x="${W / 2}" y="95" font-family="Georgia, serif" font-size="18" fill="#c9a84c" text-anchor="middle" letter-spacing="6">GERMAN LANGUAGE SCHOOL M&amp;K</text>
+  <text x="${W / 2}" y="95" font-family="Georgia, serif" font-size="18" fill="#c9a84c" text-anchor="middle" letter-spacing="6">GERMAN LANGUAGE SCHOOL</text>
   <text x="${W / 2}" y="160" font-family="Georgia, serif" font-size="36" fill="#ffffff" text-anchor="middle" letter-spacing="3">CERTIFICATE</text>
   <text x="${W / 2}" y="193" font-family="Georgia, serif" font-size="16" fill="#c9a84c" text-anchor="middle">OF COMPLETION</text>
   <text x="${W / 2}" y="245" font-family="Arial, sans-serif" font-size="14" fill="#aaaaaa" text-anchor="middle">This certifies that</text>
@@ -38,8 +39,9 @@ export const certificateSvg = (cert: Pick<CertificateRow, "full_name" | "level" 
   <line x1="120" y1="510" x2="280" y2="510" stroke="#c9a84c" stroke-width="0.5"/>
   <text x="640" y="500" font-family="Georgia, serif" font-size="14" fill="#c9a84c" text-anchor="middle" font-style="italic">Director</text>
   <line x1="560" y1="510" x2="720" y2="510" stroke="#c9a84c" stroke-width="0.5"/>
-  <text x="${W / 2}" y="545" font-family="Arial, sans-serif" font-size="11" fill="#c9a84c" text-anchor="middle" letter-spacing="1">Certificate No. ${escapeXml(cert.verification_code)}</text>
-  <text x="${W / 2}" y="562" font-family="Arial, sans-serif" font-size="9" fill="#888888" text-anchor="middle">Verify at ${escapeXml(url)}</text>
+  <text x="${W / 2}" y="535" font-family="Arial, sans-serif" font-size="11" fill="#c9a84c" text-anchor="middle" letter-spacing="1">Certificate No. ${escapeXml(cert.verification_code)}</text>
+  <text x="${W / 2}" y="550" font-family="Arial, sans-serif" font-size="9" fill="#888888" text-anchor="middle">Verify at ${escapeXml(url)}</text>
+  <text x="${W / 2}" y="562" font-family="Arial, sans-serif" font-size="8" fill="#777777" text-anchor="middle">Internal school certificate. Not a Goethe-Institut, ÖSD or telc examination certificate.</text>
 </svg>`;
 };
 

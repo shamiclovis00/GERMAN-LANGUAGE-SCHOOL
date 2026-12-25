@@ -14,6 +14,20 @@ export type Database = {
   }
   public: {
     Tables: {
+      assessment_questions: {
+        Row: { assessment_id: string; correct_index: number; level: string | null; options: Json; position: number; prompt: string }
+        ComputedFields: never
+        Insert: { assessment_id: string; correct_index: number; level?: string | null; options: Json; position: number; prompt: string }
+        Update: { assessment_id?: string; correct_index?: number; level?: string | null; options?: Json; position?: number; prompt?: string }
+        Relationships: []
+      }
+      assessments: {
+        Row: { created_at: string; id: string; kind: string; level: string | null; slot: number | null; title: string }
+        ComputedFields: never
+        Insert: { created_at?: string; id: string; kind: string; level?: string | null; slot?: number | null; title: string }
+        Update: { created_at?: string; id?: string; kind?: string; level?: string | null; slot?: number | null; title?: string }
+        Relationships: []
+      }
       certificates: {
         Row: {
           full_name: string
@@ -53,6 +67,8 @@ export type Database = {
       }
       chat_messages: {
         Row: {
+          read_by_admin_at: string | null
+          sender_id: string | null
           created_at: string | null
           id: string
           is_admin: boolean
@@ -61,6 +77,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          read_by_admin_at?: string | null
+          sender_id?: string | null
           created_at?: string | null
           id?: string
           is_admin?: boolean
@@ -68,6 +86,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          read_by_admin_at?: string | null
+          sender_id?: string | null
           created_at?: string | null
           id?: string
           is_admin?: boolean
@@ -112,6 +132,9 @@ export type Database = {
       }
       quiz_results: {
         Row: {
+          answers: Json | null
+          assessment_id: string | null
+          graded_on_server: boolean
           completed_at: string | null
           id: string
           lesson_id: string
@@ -121,6 +144,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          answers?: Json | null
+          assessment_id?: string | null
+          graded_on_server?: boolean
           completed_at?: string | null
           id?: string
           lesson_id: string
@@ -129,6 +155,9 @@ export type Database = {
           user_id: string
         }
         Update: {
+          answers?: Json | null
+          assessment_id?: string | null
+          graded_on_server?: boolean
           completed_at?: string | null
           id?: string
           lesson_id?: string
@@ -208,6 +237,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_assessment: {
+        Args: { _assessment: string }
+        Returns: { q_position: number; prompt: string; options: Json; level: string | null }[]
+      }
+      get_weekly_assignment: {
+        Args: Record<PropertyKey, never>
+        Returns: { assessment_id: string; title: string; level: string; week_key: string; expires_at: string; already_done: boolean; questions: Json }[]
+      }
+      mark_conversation_read: {
+        Args: { _student: string }
+        Returns: number
+      }
+      submit_assessment: {
+        Args: { _assessment: string; _answers: number[] }
+        Returns: { score: number; total: number; correct: number[]; recommended_level: string | null; qualifies_for: string | null }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

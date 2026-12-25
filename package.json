@@ -10,7 +10,10 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:db": "node supabase/tests/security-test.cjs && node supabase/tests/rollback-test.cjs",
+    "test:browser": "node tests/browser/admin-check.cjs . test-results && node tests/browser/features-check.cjs . test-results && node tests/browser/responsive-audit.cjs . test-results",
+    "seed:assessments": "node scripts/build-assessment-seed.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -66,6 +69,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@eslint/js": "^9.32.0",
     "@lovable.dev/vite-plugin-dev-server-bridge": "^1.0.2",
     "@lovable.dev/vite-plugin-hmr-gate": "^1.8.3",

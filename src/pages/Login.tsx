@@ -9,6 +9,7 @@ import { LogIn, UserPlus } from "lucide-react";
 
 const Login = () => {
   const [isSignUp, setIsSignUp] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -20,7 +21,11 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
 
-    if (isSignUp) {
+    if (forgot) {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+      if (error) toast({ title: "Error", description: error.message, variant: "destructive" });
+      else toast({ title: "Check your email", description: "If an account exists for this address, we sent a link to reset your password." });
+    } else if (isSignUp) {
       const { error } = await supabase.auth.signUp({
         email,
         password,
@@ -55,10 +60,10 @@ const Login = () => {
         <div className="bg-card rounded-xl p-8 shadow-elevated">
           <div className="text-center mb-8">
             <h1 className="font-display text-3xl font-bold text-foreground mb-2">
-              {isSignUp ? "Create Account" : "Welcome Back"}
+              {forgot ? "Reset Password" : isSignUp ? "Create Account" : "Welcome Back"}
             </h1>
             <p className="text-muted-foreground text-sm">
-              {isSignUp ? "Join German Language School M&K" : "Sign in to your student account"}
+              {forgot ? "Enter your email and we'll send you a reset link" : isSignUp ? "Join German Language School" : "Sign in to your student account"}
             </p>
           </div>
 
@@ -66,6 +71,8 @@ const Login = () => {
             {isSignUp && (
               <Input
                 placeholder="Full Name"
+                aria-label="Full name"
+                autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
@@ -74,25 +81,33 @@ const Login = () => {
             <Input
               type="email"
               placeholder="Email Address"
+              aria-label="Email address"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
             />
-            <Input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-            />
+            {!forgot && (
+              <Input
+                type="password"
+                placeholder="Password"
+                aria-label="Password"
+                autoComplete={isSignUp ? "new-password" : "current-password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+              />
+            )}
             <Button
               type="submit"
               disabled={loading}
               className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-bold"
               size="lg"
             >
-              {loading ? "Please wait..." : isSignUp ? (
+              {loading ? "Please wait..." : forgot ? (
+                "Send reset link"
+              ) : isSignUp ? (
                 <><UserPlus className="w-4 h-4 mr-2" /> Sign Up</>
               ) : (
                 <><LogIn className="w-4 h-4 mr-2" /> Sign In</>
@@ -100,12 +115,21 @@ const Login = () => {
             </Button>
           </form>
 
-          <div className="mt-6 text-center">
+          <div className="mt-6 text-center space-y-2">
+            {!isSignUp && !forgot && (
+              <button type="button" onClick={() => setForgot(true)} className="block w-full text-sm text-muted-foreground hover:text-foreground hover:underline">
+                Forgot your password?
+              </button>
+            )}
             <button
-              onClick={() => setIsSignUp(!isSignUp)}
+              type="button"
+              onClick={() => {
+                if (forgot) setForgot(false);
+                else setIsSignUp(!isSignUp);
+              }}
               className="text-sm text-primary hover:underline"
             >
-              {isSignUp ? "Already have an account? Sign In" : "Don't have an account? Sign Up"}
+              {forgot ? "Back to Sign In" : isSignUp ? "Already have an account? Sign In" : "Don't have an account? Sign Up"}
             </button>
           </div>
 

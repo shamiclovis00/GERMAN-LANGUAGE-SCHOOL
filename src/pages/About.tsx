@@ -12,7 +12,7 @@ const About = () => (
     <section className="bg-hero-gradient py-24">
       <div className="container mx-auto px-4">
         <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="font-display text-4xl md:text-5xl font-bold text-primary-foreground mb-4">
-          About GLS M&K
+          About German Language School
         </motion.h1>
         <p className="text-primary-foreground/80 text-lg max-w-2xl">
           Empowering Rwandans with the German language since day one — opening doors to education, careers, and global opportunities.
@@ -26,7 +26,7 @@ const About = () => (
         <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }}>
           <motion.h2 variants={fadeUp} custom={0} className="font-display text-3xl font-bold text-foreground mb-6">Our Story</motion.h2>
           <motion.p variants={fadeUp} custom={1} className="text-muted-foreground leading-relaxed mb-4">
-            German Language School M&K was founded with a simple yet powerful mission: to make quality German language education accessible to everyone in Rwanda. With branches in both Musanze and Kigali (Kabeza), we've helped hundreds of students achieve their language goals.
+            German Language School was founded with a simple yet powerful mission: to make quality German language education accessible to everyone in Rwanda. With branches in both Musanze and Kigali (Kabeza), we've helped hundreds of students achieve their language goals.
           </motion.p>
           <motion.p variants={fadeUp} custom={2} className="text-muted-foreground leading-relaxed mb-4">
             Whether you want to study in Germany, advance your career, or simply learn a new language, our structured courses from A1 to B2 will get you there. Our certified teachers use modern methods combined with real-world practice to ensure you speak German with confidence.

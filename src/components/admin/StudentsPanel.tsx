@@ -8,9 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LEVELS } from "@/lib/certificate";
 import type { Tables } from "@/integrations/supabase/types";
+import { placementLevel } from "@/lib/assessments";
 
 type Profile = Tables<"profiles">;
-type Student = Profile & { avg: number | null; quizzes: number; certLevels: string[] };
+type Student = Profile & { avg: number | null; quizzes: number; certLevels: string[]; placement: string | null };
 
 export default function StudentsPanel({ onCertificateIssued }: { onCertificateIssued?: () => void }) {
   const { toast } = useToast();
@@ -25,7 +26,7 @@ export default function StudentsPanel({ onCertificateIssued }: { onCertificateIs
     setLoadError(null);
     const [profiles, quizzes, certs] = await Promise.all([
       supabase.from("profiles").select("*").order("full_name"),
-      supabase.from("quiz_results").select("user_id, score, total"),
+      supabase.from("quiz_results").select("user_id, score, total, graded_on_server, assessment_id, completed_at").order("completed_at", { ascending: false }),
       supabase.from("certificates").select("user_id, level, status").eq("status", "issued"),
     ]);
     const error = profiles.error ?? quizzes.error ?? certs.error;
@@ -34,9 +35,12 @@ export default function StudentsPanel({ onCertificateIssued }: { onCertificateIs
       setLoading(false);
       return;
     }
+    // Only server-graded results are trusted for averages and placement.
     const stats = new Map<string, { sum: number; n: number }>();
+    const placement = new Map<string, string>();
     for (const q of quizzes.data ?? []) {
-      if (!q.total) continue;
+      if (!q.total || !q.graded_on_server) continue;
+      if (q.assessment_id === "placement" && !placement.has(q.user_id)) placement.set(q.user_id, `${placementLevel(q.score, q.total)} (${q.score}/${q.total})`);
       const s = stats.get(q.user_id) ?? { sum: 0, n: 0 };
       s.sum += q.score / q.total;
       s.n += 1;
@@ -50,6 +54,7 @@ export default function StudentsPanel({ onCertificateIssued }: { onCertificateIs
           avg: s ? Math.round((s.sum / s.n) * 100) : null,
           quizzes: s?.n ?? 0,
           certLevels: (certs.data ?? []).filter((c) => c.user_id === p.id).map((c) => c.level),
+          placement: placement.get(p.id) ?? null,
         };
       }),
     );
@@ -158,7 +163,10 @@ export default function StudentsPanel({ onCertificateIssued }: { onCertificateIs
                       <p className="font-semibold text-foreground">{s.full_name || "(no name)"}</p>
                       {s.phone && <a href={`tel:${s.phone}`} className="text-sm text-muted-foreground">{s.phone}</a>}
                     </div>
-                    <span className="text-sm text-muted-foreground whitespace-nowrap">Avg {score(s)}</span>
+                    <span className="text-sm text-muted-foreground text-right">
+                      Avg {score(s)}
+                      {s.placement && <span className="block text-xs">Placement {s.placement}</span>}
+                    </span>
                   </div>
                   <div className="grid grid-cols-2 gap-3 items-end">
                     <div>
@@ -182,6 +190,7 @@ export default function StudentsPanel({ onCertificateIssued }: { onCertificateIs
                     <TableHead>Name</TableHead>
                     <TableHead>Phone</TableHead>
                     <TableHead>Avg score (quizzes)</TableHead>
+                    <TableHead>Placement test</TableHead>
                     <TableHead className="w-[110px]">Official level</TableHead>
                     <TableHead>Requested</TableHead>
                     <TableHead>Certificate</TableHead>
@@ -193,6 +202,7 @@ export default function StudentsPanel({ onCertificateIssued }: { onCertificateIs
                       <TableCell className="font-medium">{s.full_name || "(no name)"}</TableCell>
                       <TableCell className="text-muted-foreground">{s.phone || "—"}</TableCell>
                       <TableCell>{score(s)}</TableCell>
+                      <TableCell className="text-muted-foreground">{s.placement ?? "—"}</TableCell>
                       <TableCell>{levelPicker(s)}</TableCell>
                       <TableCell>{requested(s)}</TableCell>
                       <TableCell>{certButton(s)}</TableCell>

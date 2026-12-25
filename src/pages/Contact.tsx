@@ -14,7 +14,7 @@ const Contact = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const text = [
-      "Hello German Language School M&K,",
+      "Hello German Language School,",
       "",
       form.message.trim(),
       "",

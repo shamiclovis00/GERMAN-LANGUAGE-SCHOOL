@@ -7,10 +7,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import RegistrationsPanel from "@/components/admin/RegistrationsPanel";
 import StudentsPanel from "@/components/admin/StudentsPanel";
 import CertificatesPanel from "@/components/admin/CertificatesPanel";
+import ChatPanel from "@/components/admin/ChatPanel";
 
 export default function AdminDashboard() {
   const { user, loading: authLoading } = useAuth();
   const isAdmin = useIsAdmin();
+  const [unread, setUnread] = useState(0);
   const [certReload, setCertReload] = useState(0);
 
   if (authLoading || (user && isAdmin === null)) {
@@ -43,10 +45,14 @@ export default function AdminDashboard() {
       <section className="pt-8 pb-32 md:pb-10">
         <div className="container mx-auto px-4">
           <Tabs defaultValue="registrations">
-            <TabsList className="mb-6 w-full sm:w-auto grid grid-cols-3 sm:inline-flex">
+            <TabsList className="mb-6 w-full sm:w-auto h-auto grid grid-cols-2 sm:grid-cols-4 sm:inline-flex">
               <TabsTrigger value="registrations">Registrations</TabsTrigger>
               <TabsTrigger value="students">Students</TabsTrigger>
               <TabsTrigger value="certificates">Certificates</TabsTrigger>
+              <TabsTrigger value="chat">
+                Live chat
+                {unread > 0 && <span className="ml-1.5 text-[11px] bg-accent text-accent-foreground rounded-full px-1.5" aria-label={`${unread} unread`}>{unread}</span>}
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="registrations">
               <RegistrationsPanel />
@@ -56,6 +62,10 @@ export default function AdminDashboard() {
             </TabsContent>
             <TabsContent value="certificates">
               <CertificatesPanel reloadKey={certReload} />
+            </TabsContent>
+            {/* Kept mounted so the unread count on the tab stays live. */}
+            <TabsContent value="chat" forceMount className="data-[state=inactive]:hidden">
+              <ChatPanel onUnreadChange={setUnread} />
             </TabsContent>
           </Tabs>
         </div>

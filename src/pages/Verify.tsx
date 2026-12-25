@@ -5,11 +5,13 @@ import { ShieldCheck, ShieldX, ShieldAlert, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { CERTIFICATE_DISCLAIMER } from "@/config/site";
 
 type Result =
   | { state: "idle" }
   | { state: "loading" }
   | { state: "valid" | "revoked"; full_name: string; level: string; issued_at: string | null }
+  | { state: "unverified"; level: string }
   | { state: "not_found" }
   | { state: "error"; message: string };
 
@@ -26,7 +28,8 @@ const Verify = () => {
     if (error) return setResult({ state: "error", message: error.message });
     const row = data?.[0];
     if (!row) return setResult({ state: "not_found" });
-    setResult({ state: row.status === "issued" ? "valid" : "revoked", full_name: row.full_name, level: row.level, issued_at: row.issued_at });
+    if (row.status === "unverified") return setResult({ state: "unverified", level: row.level });
+    setResult({ state: row.status === "issued" ? "valid" : "revoked", full_name: row.full_name ?? "", level: row.level, issued_at: row.issued_at });
   }, []);
 
   useEffect(() => {
@@ -49,7 +52,7 @@ const Verify = () => {
           <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="font-display text-4xl md:text-5xl font-bold text-primary-foreground mb-4">
             Verify a Certificate
           </motion.h1>
-          <p className="text-primary-foreground/80 text-lg">Check that a German Language School M&amp;K certificate is genuine.</p>
+          <p className="text-primary-foreground/80 text-lg">Check that a German Language School certificate is genuine.</p>
         </div>
       </section>
 
@@ -57,11 +60,11 @@ const Verify = () => {
         <div className="container mx-auto px-4 max-w-xl">
           <form onSubmit={onSubmit} className="bg-card rounded-xl p-6 shadow-elevated flex flex-col sm:flex-row gap-3">
             <Input
-              placeholder="Certificate number, e.g. GLS-2026-3F9A0C12BD"
+              placeholder="e.g. GLS-2026-3F9A0C12BD"
               value={code}
               onChange={(e) => setCode(e.target.value)}
               aria-label="Certificate number"
-              className="uppercase"
+              className="uppercase placeholder:normal-case"
               required
             />
             <Button type="submit" disabled={result.state === "loading"} className="bg-primary text-primary-foreground shrink-0">
@@ -86,6 +89,15 @@ const Verify = () => {
                 <p className="text-sm text-muted-foreground">It was issued to {result.full_name} (Level {result.level}) but is no longer valid.</p>
               </div>
             )}
+            {result.state === "unverified" && (
+              <div className="rounded-xl border-2 border-amber-500/40 bg-amber-50 p-6 text-center">
+                <ShieldAlert className="w-12 h-12 text-amber-600 mx-auto mb-3" />
+                <p className="font-display text-xl font-bold text-amber-800 mb-2">Not officially issued</p>
+                <p className="text-sm text-muted-foreground">
+                  This Level {result.level} certificate was created by the old website and has not been approved by the school. It is not valid unless the school re-issues it.
+                </p>
+              </div>
+            )}
             {result.state === "not_found" && (
               <div className="rounded-xl border-2 border-red-500/40 bg-red-50 p-6 text-center">
                 <ShieldX className="w-12 h-12 text-red-600 mx-auto mb-3" />
@@ -97,6 +109,7 @@ const Verify = () => {
               <p className="text-center text-destructive">Could not check right now: {result.message}</p>
             )}
           </div>
+          <p className="mt-10 text-xs text-muted-foreground text-center">{CERTIFICATE_DISCLAIMER} Only the student's name, level and issue date are shown.</p>
         </div>
       </section>
     </div>

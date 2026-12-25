@@ -186,7 +186,9 @@ END;
 $$;
 
 -- Public check of one certificate by its number (for employers/embassies).
--- Returns only name, level, dates and status, and only for an exact code.
+-- Returns only name, level, date and status, and only for an exact code
+-- (10 random hex characters: not guessable, so records cannot be enumerated).
+-- 'unverified' = created under the old system, never approved by the school.
 CREATE OR REPLACE FUNCTION public.verify_certificate(_code text)
 RETURNS TABLE (full_name text, level text, issued_at timestamptz, status text)
 LANGUAGE sql
@@ -194,10 +196,11 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT c.full_name, c.level, c.issued_at, c.status
+  -- Minimal data: no name is shown for a certificate the school never approved.
+  SELECT CASE WHEN c.status = 'unverified' THEN NULL ELSE c.full_name END, c.level, c.issued_at, c.status
   FROM public.certificates c
   WHERE c.verification_code = upper(trim(_code))
-    AND c.status IN ('issued', 'revoked')
+  LIMIT 1
 $$;
 
 REVOKE ALL ON FUNCTION public.issue_certificate(uuid, text) FROM PUBLIC, anon;
