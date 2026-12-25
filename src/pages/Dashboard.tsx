@@ -2,20 +2,24 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Navigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { BookOpen, Trophy, Clock, LogOut, ArrowRight, ClipboardList, Award } from "lucide-react";
-import Certificate from "@/components/Certificate";
+import { CertificateEligibility, IssuedCertificates } from "@/components/Certificate";
+import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 const Dashboard = () => {
   const { user, loading, signOut } = useAuth();
-  const [quizResults, setQuizResults] = useState<any[]>([]);
-  const [profile, setProfile] = useState<any>(null);
+  const [quizResults, setQuizResults] = useState<Tables<"quiz_results">[]>([]);
+  const [profile, setProfile] = useState<Tables<"profiles"> | null>(null);
+  const [certificates, setCertificates] = useState<Tables<"certificates">[]>([]);
 
   useEffect(() => {
     if (user) {
       supabase.from("profiles").select("*").eq("id", user.id).single().then(({ data }) => setProfile(data));
       supabase.from("quiz_results").select("*").eq("user_id", user.id).order("completed_at", { ascending: false }).then(({ data }) => setQuizResults(data || []));
+      // RLS returns only certificates officially issued to this student.
+      supabase.from("certificates").select("*").eq("user_id", user.id).eq("status", "issued").order("issued_at", { ascending: false }).then(({ data }) => setCertificates(data || []));
     }
   }, [user]);
 
@@ -35,7 +39,7 @@ const Dashboard = () => {
             </motion.h1>
             <p className="text-primary-foreground/70">Your learning dashboard</p>
           </div>
-          <Button onClick={signOut} variant="outline" className="border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/10">
+          <Button onClick={signOut} variant="outline" className="border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
             <LogOut className="w-4 h-4 mr-2" /> Sign Out
           </Button>
         </div>
@@ -67,9 +71,12 @@ const Dashboard = () => {
             <div className="bg-card rounded-xl p-6 shadow-card">
               <div className="flex items-center gap-3 mb-2">
                 <BookOpen className="w-6 h-6 text-primary" />
-                <span className="text-muted-foreground text-sm">Current Level</span>
+                <span className="text-muted-foreground text-sm">Official Level</span>
               </div>
               <p className="font-display text-3xl font-bold text-foreground">{profile?.level || "A1"}</p>
+              {profile?.requested_level && profile.requested_level !== profile.level && (
+                <p className="text-xs text-muted-foreground mt-1">Requested: {profile.requested_level} · awaiting teacher review</p>
+              )}
             </div>
             <div className="bg-card rounded-xl p-6 shadow-card">
               <div className="flex items-center gap-3 mb-2">
@@ -88,7 +95,10 @@ const Dashboard = () => {
           </div>
 
           {/* Certificate */}
-          <Certificate level={profile?.level || "A1"} fullName={profile?.full_name || ""} avgScore={avgScore} />
+          <IssuedCertificates certificates={certificates} />
+          {avgScore >= 70 && !certificates.some((c) => c.level === (profile?.level || "A1")) && (
+            <CertificateEligibility level={profile?.level || "A1"} avgScore={avgScore} />
+          )}
 
           <div className="bg-card rounded-xl p-8 shadow-card">
             <h2 className="font-display text-2xl font-bold text-foreground mb-6">Recent Quiz Results</h2>

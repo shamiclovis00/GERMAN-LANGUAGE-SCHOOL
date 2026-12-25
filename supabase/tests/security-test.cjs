@@ -1,13 +1,13 @@
 // Security tests for the GLS M&K Supabase schema, run in PGlite (real PostgreSQL).
-// Usage: node security-test.cjs <projectDir> [--with-proposed]
+// Usage: node security-test.cjs <projectDir>   (needs: npm i @electric-sql/pglite)
 const fs = require("fs");
 const path = require("path");
 const { PGlite } = require("@electric-sql/pglite");
 
 const projectDir = process.argv[2];
-const withProposed = process.argv.includes("--with-proposed");
+const withProposed = true;
 const migDir = path.join(projectDir, "supabase", "migrations");
-const proposed = path.join(projectDir, "supabase", "proposed", "20261225130000_academic_levels_and_certificates.sql");
+const proposed = path.join(projectDir, "supabase", "migrations", "20261225130000_academic_levels_and_certificates.sql");
 const APPROVED = "20261225120000_harden_registrations_and_chat.sql";
 
 const ADMIN = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -38,7 +38,7 @@ const ok = (name, cond, detail = "") => { cond ? pass++ : fail++; console.log(`$
   `);
 
   const files = fs.readdirSync(migDir).filter((f) => f.endsWith(".sql")).sort();
-  const existing = files.filter((f) => f !== APPROVED);
+  const existing = files.filter((f) => f < "20261225");
   for (const f of existing) await db.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
   console.log(`Applied ${existing.length} existing migrations.`);
 
@@ -137,7 +137,7 @@ const ok = (name, cond, detail = "") => { cond ? pass++ : fail++; console.log(`$
     const beforeB = await counts();
     const legacyCert = (await su(`SELECT id FROM public.certificates WHERE user_id=$1`, [S1]))[0].id;
     await db.exec(fs.readFileSync(proposed, "utf8"));
-    console.log("\n— Proposed migration: academic levels & certificates —");
+    console.log("\n— Migration: academic levels & certificates —");
 
     ok("Student cannot change their official level", !(await tryq(S1, `UPDATE public.profiles SET level='B2' WHERE id=$1`, [S1])).ok);
     ok("Official level unchanged after attempt", (await su(`SELECT level FROM public.profiles WHERE id=$1`, [S1]))[0].level === "A2");

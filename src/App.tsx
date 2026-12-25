@@ -21,6 +21,7 @@ import PlacementTest from "./pages/PlacementTest.tsx";
 import Assignments from "./pages/Assignments.tsx";
 import Admin from "./pages/Admin.tsx";
 import Teachers from "./pages/Teachers.tsx";
+import Verify from "./pages/Verify.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -47,6 +48,7 @@ const App = () => (
             <Route path="/assignments" element={<Assignments />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/teachers" element={<Teachers />} />
+            <Route path="/verify" element={<Verify />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <Footer />

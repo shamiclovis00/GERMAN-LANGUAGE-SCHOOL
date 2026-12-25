@@ -88,8 +88,12 @@ const PlacementTest = () => {
       const finalScore = score + (selected === questions[current].correct ? 1 : 0);
       const level = getRecommendedLevel(finalScore);
       if (user) {
-        await supabase.from("profiles").update({ level }).eq("id", user.id);
-        toast({ title: "Level set!", description: `Your profile has been updated to ${level}.` });
+        const { error } = await supabase.from("profiles").update({ requested_level: level }).eq("id", user.id);
+        if (error) {
+          toast({ title: "Could not save your result", description: error.message, variant: "destructive" });
+        } else {
+          toast({ title: "Result saved", description: `${level} saved as your requested level. Your teacher will confirm your official level.` });
+        }
       }
     }
   };
@@ -151,7 +155,7 @@ const PlacementTest = () => {
                 </Button>
                 {!user && (
                   <p className="text-xs text-muted-foreground mt-2">
-                    <a href="/login" className="text-primary hover:underline">Sign in</a> to save your level to your profile.
+                    <a href="/login" className="text-primary hover:underline">Sign in</a> to save this result to your profile.
                   </p>
                 )}
               </div>

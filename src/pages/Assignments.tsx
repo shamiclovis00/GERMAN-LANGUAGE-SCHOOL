@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { Navigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { CheckCircle, XCircle, ArrowRight, Clock, BookOpen, Trophy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -103,7 +104,7 @@ const getWeeklyAssignment = (level: string): Assignment | null => {
 
 const Assignments = () => {
   const { user, loading } = useAuth();
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Tables<"profiles"> | null>(null);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
@@ -158,17 +159,18 @@ const Assignments = () => {
         total: assignment!.questions.length,
       });
 
-      // Auto-progression: if scored 80%+ and level can go up
+      // 80%+ suggests the student is ready for the next level. Only a teacher
+      // (admin) can change the official level, so record it as a request.
       const pct = (finalScore / assignment!.questions.length) * 100;
       if (pct >= 80) {
         const levels = ["A1", "A2", "B1", "B2"];
         const currentIdx = levels.indexOf(profile?.level || "A1");
         if (currentIdx < levels.length - 1) {
           const nextLevel = levels[currentIdx + 1];
-          await supabase.from("profiles").update({ level: nextLevel }).eq("id", user!.id);
+          await supabase.from("profiles").update({ requested_level: nextLevel }).eq("id", user!.id);
           toast({
-            title: "🎉 Level Up!",
-            description: `Congratulations! You've been promoted to ${nextLevel}!`,
+            title: "🎉 Excellent work!",
+            description: `You qualify for ${nextLevel}. Your teacher will review and confirm your new level.`,
           });
         } else {
           toast({ title: "Assignment Complete!", description: `You scored ${finalScore}/${assignment!.questions.length}. You're at the highest level!` });

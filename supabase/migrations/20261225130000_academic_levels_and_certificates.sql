@@ -1,5 +1,5 @@
--- PROPOSED, NOT APPLIED. Awaiting owner approval.
 -- Academic levels and certificates: enforce at the database level.
+-- Approved by the project owner on 2026-12-25. Undo script: supabase/rollback/.
 -- No rows are deleted. RLS stays enabled on every table.
 
 -- ═════════════════════════════ Academic levels ═════════════════════════════
@@ -107,14 +107,17 @@ DROP POLICY IF EXISTS "Users can insert own certificates" ON public.certificates
 
 -- Students see only certificates officially issued to them.
 DROP POLICY IF EXISTS "Users can view own certificates" ON public.certificates;
+DROP POLICY IF EXISTS "Users can view own issued certificates" ON public.certificates;
 CREATE POLICY "Users can view own issued certificates"
   ON public.certificates FOR SELECT TO authenticated
   USING (auth.uid() = user_id AND status = 'issued');
 
 -- Admins: insert/update directly too (the functions below are the normal path).
+DROP POLICY IF EXISTS "Admins can insert certificates" ON public.certificates;
 CREATE POLICY "Admins can insert certificates"
   ON public.certificates FOR INSERT TO authenticated
   WITH CHECK (public.has_role(auth.uid(), 'admin'));
+DROP POLICY IF EXISTS "Admins can update certificates" ON public.certificates;
 CREATE POLICY "Admins can update certificates"
   ON public.certificates FOR UPDATE TO authenticated
   USING (public.has_role(auth.uid(), 'admin'))

@@ -24,6 +24,7 @@ const Footer = () => (
               { to: "/courses", label: "Courses" },
               { to: "/lessons", label: "Lessons" },
               { to: "/teachers", label: "Teachers" },
+              { to: "/verify", label: "Verify Certificate" },
               { to: "/register", label: "Register" },
               { to: "/contact", label: "Contact" },
             ].map((l) => (

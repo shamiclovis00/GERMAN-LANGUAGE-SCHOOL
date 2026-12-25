@@ -1,5 +1,7 @@
 -- READ-ONLY review queries. Nothing here changes or deletes data.
 -- Run in the Supabase dashboard → SQL Editor, one block at a time.
+-- Run these BEFORE applying the 20261225 migrations and keep the results:
+-- they are the "before" picture. Query 4 also works afterwards.
 
 -- 0. Pre-flight: the live security policies (compare with supabase/migrations).
 SELECT tablename, policyname, cmd, roles, qual, with_check

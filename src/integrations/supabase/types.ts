@@ -19,23 +19,35 @@ export type Database = {
           full_name: string
           id: string
           issued_at: string | null
+          issued_by: string | null
           level: string
+          revoked_at: string | null
+          status: string
           user_id: string
+          verification_code: string
         }
         ComputedFields: never
         Insert: {
           full_name: string
           id?: string
           issued_at?: string | null
+          issued_by?: string | null
           level: string
+          revoked_at?: string | null
+          status?: string
           user_id: string
+          verification_code?: string
         }
         Update: {
           full_name?: string
           id?: string
           issued_at?: string | null
+          issued_by?: string | null
           level?: string
+          revoked_at?: string | null
+          status?: string
           user_id?: string
+          verification_code?: string
         }
         Relationships: []
       }
@@ -70,7 +82,10 @@ export type Database = {
           full_name: string
           id: string
           level: string | null
+          level_updated_at: string | null
+          level_updated_by: string | null
           phone: string | null
+          requested_level: string | null
         }
         ComputedFields: never
         Insert: {
@@ -78,14 +93,20 @@ export type Database = {
           full_name?: string
           id: string
           level?: string | null
+          level_updated_at?: string | null
+          level_updated_by?: string | null
           phone?: string | null
+          requested_level?: string | null
         }
         Update: {
           created_at?: string | null
           full_name?: string
           id?: string
           level?: string | null
+          level_updated_at?: string | null
+          level_updated_by?: string | null
           phone?: string | null
+          requested_level?: string | null
         }
         Relationships: []
       }
@@ -128,6 +149,8 @@ export type Database = {
           phone: string
           preferred_time: string
           status: string
+          status_changed_at: string | null
+          status_changed_by: string | null
           user_id: string | null
         }
         ComputedFields: never
@@ -141,6 +164,8 @@ export type Database = {
           phone: string
           preferred_time: string
           status?: string
+          status_changed_at?: string | null
+          status_changed_by?: string | null
           user_id?: string | null
         }
         Update: {
@@ -153,6 +178,8 @@ export type Database = {
           phone?: string
           preferred_time?: string
           status?: string
+          status_changed_at?: string | null
+          status_changed_by?: string | null
           user_id?: string | null
         }
         Relationships: []
@@ -187,6 +214,43 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      issue_certificate: {
+        Args: { _student: string; _level?: string }
+        Returns: {
+            full_name: string
+            id: string
+            issued_at: string | null
+            issued_by: string | null
+            level: string
+            revoked_at: string | null
+            status: string
+            user_id: string
+            verification_code: string
+          }
+      }
+      revoke_certificate: {
+        Args: { _certificate: string }
+        Returns: {
+            full_name: string
+            id: string
+            issued_at: string | null
+            issued_by: string | null
+            level: string
+            revoked_at: string | null
+            status: string
+            user_id: string
+            verification_code: string
+          }
+      }
+      verify_certificate: {
+        Args: { _code: string }
+        Returns: {
+          full_name: string
+          level: string
+          issued_at: string | null
+          status: string
+        }[]
       }
     }
     Enums: {
