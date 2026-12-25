@@ -1,0 +1,288 @@
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import { GraduationCap, Users, Clock, Award, BookOpen, ArrowRight, Star, MapPin, CheckCircle, ClipboardCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import heroImg from "@/assets/hero-classroom.jpg";
+import logo from "@/assets/logo.jpeg";
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 30 },
+  visible: (i: number) => ({
+    opacity: 1, y: 0,
+    transition: { delay: i * 0.1, duration: 0.5 }
+  }),
+};
+
+const courses = [
+  { level: "A1", title: "Beginner", desc: "Start from scratch — alphabet, greetings, basic grammar", price: "150,000 RWF", color: "bg-emerald-500" },
+  { level: "A2", title: "Elementary", desc: "Build simple conversations and everyday vocabulary", price: "150,000 RWF", color: "bg-blue-500" },
+  { level: "B1", title: "Intermediate", desc: "Express opinions, handle travel and work situations", price: "150,000 RWF", color: "bg-amber-500" },
+  { level: "B2", title: "Upper Intermediate", desc: "Fluent discussions, complex texts, exam preparation", price: "150,000 RWF", color: "bg-red-500" },
+];
+
+const testimonials = [
+  { name: "Jean Pierre M.", text: "GLS helped me pass my B1 exam and get accepted to study in Germany. Best decision ever!", rating: 5 },
+  { name: "Claudine U.", text: "The teachers are so patient and the schedule is flexible. I attend weekend classes and I'm loving it!", rating: 5 },
+  { name: "Patrick N.", text: "I started from zero German and now I can hold conversations after just 3 months at A2 level.", rating: 5 },
+];
+
+const Index = () => {
+  return (
+    <div className="min-h-screen">
+      {/* Hero */}
+      <section className="relative min-h-[90vh] flex items-center overflow-hidden">
+        <div className="absolute inset-0">
+          <img src={heroImg} alt="German Language School classroom" className="w-full h-full object-cover" width={1920} height={1080} />
+          <div className="absolute inset-0 bg-hero-gradient opacity-80" />
+        </div>
+        <div className="container mx-auto px-4 relative z-10 py-32">
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            className="max-w-2xl"
+          >
+            <motion.div variants={fadeUp} custom={0} className="flex items-center gap-4 mb-6">
+              <img src={logo} alt="German Language School M&K" className="w-16 h-16 rounded-xl object-cover shadow-elevated" />
+              <div className="flex items-center gap-2">
+                <span className="inline-block w-3 h-5 bg-german-black rounded-sm" />
+                <span className="inline-block w-3 h-5 bg-german-red rounded-sm" />
+                <span className="inline-block w-3 h-5 bg-german-gold rounded-sm" />
+                <span className="text-primary-foreground/80 text-sm font-medium ml-2">Kigali & Musanze</span>
+              </div>
+            </motion.div>
+            <motion.h1 variants={fadeUp} custom={1} className="font-display text-4xl md:text-6xl font-bold text-primary-foreground leading-tight mb-6">
+              Learn German Fast &<br />
+              <span className="text-gradient-gold">Speak with Confidence</span>
+            </motion.h1>
+            <motion.p variants={fadeUp} custom={2} className="text-primary-foreground/80 text-lg md:text-xl mb-4 leading-relaxed">
+              Professional German courses from A1 to B2. Certified teachers, flexible schedules, and affordable fees.
+            </motion.p>
+            <motion.div variants={fadeUp} custom={2.5} className="inline-flex items-center gap-2 bg-secondary/90 text-secondary-foreground px-5 py-2.5 rounded-full mb-8 font-bold text-base shadow-elevated animate-pulse">
+              <Star className="w-5 h-5" />
+              New intake starting April 13, 2026 — Enroll Now!
+            </motion.div>
+            <motion.div variants={fadeUp} custom={3} className="flex flex-wrap gap-4">
+              <Link to="/register">
+                <Button size="lg" className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-bold text-base px-8">
+                  Start Learning <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+              </Link>
+              <Link to="/courses">
+                <Button size="lg" className="bg-primary-foreground/20 text-primary-foreground border-2 border-primary-foreground/40 hover:bg-primary-foreground/30 font-semibold text-base px-8 backdrop-blur-sm">
+                  View Courses
+                </Button>
+              </Link>
+            </motion.div>
+
+            <motion.div variants={fadeUp} custom={4} className="mt-10 flex flex-wrap gap-6">
+              {[
+                { icon: Users, label: "500+ Students" },
+                { icon: Award, label: "Certified Teachers" },
+                { icon: Clock, label: "Flexible Schedule" },
+              ].map((item) => (
+                <div key={item.label} className="flex items-center gap-2 text-primary-foreground/70 text-sm">
+                  <item.icon className="w-4 h-4 text-secondary" />
+                  {item.label}
+                </div>
+              ))}
+            </motion.div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Placement Test CTA */}
+      <section className="bg-primary py-5">
+        <div className="container mx-auto px-4 flex flex-wrap items-center justify-center gap-4 text-primary-foreground">
+          <ClipboardCheck className="w-5 h-5" />
+          <span className="font-semibold">Not sure which level? Take our free placement test!</span>
+          <Link to="/placement-test">
+            <Button size="sm" className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-bold ml-2">
+              Take Placement Test <ArrowRight className="w-3 h-3 ml-1" />
+            </Button>
+          </Link>
+        </div>
+      </section>
+
+      {/* Special Offer Banner */}
+      <section className="bg-gold-gradient py-4">
+        <div className="container mx-auto px-4 flex flex-wrap items-center justify-center gap-4 text-secondary-foreground">
+          <Star className="w-5 h-5" />
+          <span className="font-bold text-lg">SPECIAL OFFER: 130,000 RWF</span>
+          <span className="text-sm opacity-80">(Regular: 150,000 RWF)</span>
+          <span className="mx-2">•</span>
+          <span className="text-sm font-medium">Online Classes: 60,000 RWF</span>
+          <Link to="/register">
+            <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 ml-4 font-semibold">
+              Enroll Now
+            </Button>
+          </Link>
+        </div>
+      </section>
+
+      {/* Why Choose Us */}
+      <section className="py-24 bg-background">
+        <div className="container mx-auto px-4">
+          <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} className="text-center mb-16">
+            <motion.h2 variants={fadeUp} custom={0} className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">
+              Why Choose <span className="text-primary">GLS M&K</span>?
+            </motion.h2>
+            <motion.p variants={fadeUp} custom={1} className="text-muted-foreground max-w-xl mx-auto">
+              We provide the best German learning experience in Rwanda with proven results.
+            </motion.p>
+          </motion.div>
+
+          <div className="grid md:grid-cols-3 gap-8">
+            {[
+              { icon: GraduationCap, title: "Certified Teachers", desc: "Native-level instructors with international teaching certifications and years of experience." },
+              { icon: Clock, title: "Flexible Schedules", desc: "Morning, evening, weekend classes and online options to fit your busy life." },
+              { icon: BookOpen, title: "Proven Curriculum", desc: "Structured A1–B2 programs aligned with Goethe-Institut standards for real results." },
+            ].map((feature, i) => (
+              <motion.div
+                key={feature.title}
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true }}
+                variants={fadeUp}
+                custom={i}
+                className="bg-card rounded-xl p-8 shadow-card hover:shadow-elevated transition-shadow group"
+              >
+                <div className="w-14 h-14 rounded-lg bg-primary/10 flex items-center justify-center mb-6 group-hover:bg-primary/20 transition-colors">
+                  <feature.icon className="w-7 h-7 text-primary" />
+                </div>
+                <h3 className="font-display text-xl font-bold text-foreground mb-3">{feature.title}</h3>
+                <p className="text-muted-foreground leading-relaxed">{feature.desc}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Courses Preview */}
+      <section className="py-24 bg-muted">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-16">
+            <h2 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">Our Courses</h2>
+            <p className="text-muted-foreground">Levels A1 to B2 — find the right fit for you</p>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {courses.map((course, i) => (
+              <motion.div
+                key={course.level}
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true }}
+                variants={fadeUp}
+                custom={i}
+                className="bg-card rounded-xl overflow-hidden shadow-card hover:shadow-elevated transition-all hover:-translate-y-1"
+              >
+                <div className={`${course.color} h-2`} />
+                <div className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className={`${course.color} text-white text-xs font-bold px-3 py-1 rounded-full`}>{course.level}</span>
+                    <span className="text-sm font-semibold text-primary">{course.price}</span>
+                  </div>
+                  <h3 className="font-display text-xl font-bold text-foreground mb-2">{course.title}</h3>
+                  <p className="text-muted-foreground text-sm mb-6">{course.desc}</p>
+                  <Link to="/register">
+                    <Button className="w-full font-semibold" size="sm">
+                      Enroll Now
+                    </Button>
+                  </Link>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Branches */}
+      <section className="py-24 bg-background">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-16">
+            <h2 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">Our Branches</h2>
+          </div>
+          <div className="grid md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+            {[
+              { city: "Kigali", location: "Kabeza — Opposite Kanombe Sector Office", schedule: ["Monday – Friday", "Weekend Classes", "Online Program"] },
+              { city: "Musanze", location: "Opposite GOICO", schedule: ["Monday – Friday", "Weekend Classes", "Online Program"] },
+            ].map((branch) => (
+              <div key={branch.city} className="bg-card rounded-xl p-8 shadow-card">
+                <div className="flex items-center gap-3 mb-4">
+                  <MapPin className="w-6 h-6 text-accent" />
+                  <h3 className="font-display text-2xl font-bold text-foreground">{branch.city} Branch</h3>
+                </div>
+                <p className="text-muted-foreground mb-4">{branch.location}</p>
+                <div className="space-y-2">
+                  {branch.schedule.map((s) => (
+                    <div key={s} className="flex items-center gap-2 text-sm text-foreground">
+                      <CheckCircle className="w-4 h-4 text-secondary" />
+                      {s}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials */}
+      <section className="py-24 bg-muted">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-16">
+            <h2 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">Student Success Stories</h2>
+          </div>
+          <div className="grid md:grid-cols-3 gap-8">
+            {testimonials.map((t, i) => (
+              <motion.div
+                key={t.name}
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true }}
+                variants={fadeUp}
+                custom={i}
+                className="bg-card rounded-xl p-8 shadow-card"
+              >
+                <div className="flex gap-1 mb-4">
+                  {Array.from({ length: t.rating }).map((_, j) => (
+                    <Star key={j} className="w-4 h-4 fill-secondary text-secondary" />
+                  ))}
+                </div>
+                <p className="text-foreground mb-6 leading-relaxed italic">"{t.text}"</p>
+                <p className="font-semibold text-primary text-sm">{t.name}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="py-24 bg-hero-gradient">
+        <div className="container mx-auto px-4 text-center">
+          <h2 className="font-display text-3xl md:text-4xl font-bold text-primary-foreground mb-6">
+            Ready to Start Your German Journey?
+          </h2>
+          <div className="inline-flex items-center gap-2 bg-secondary/90 text-secondary-foreground px-6 py-3 rounded-full mb-8 font-bold text-lg shadow-elevated animate-pulse">
+            <Star className="w-5 h-5" />
+            New intake starting April 13, 2026 — Secure your spot!
+          </div>
+          <div className="flex flex-wrap justify-center gap-4">
+            <Link to="/register">
+              <Button size="lg" className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-bold text-base px-10">
+                Register Now
+              </Button>
+            </Link>
+            <a href="https://wa.me/250798378927" target="_blank" rel="noopener noreferrer">
+              <Button size="lg" className="bg-[hsl(142,70%,40%)] text-primary-foreground hover:bg-[hsl(142,70%,35%)] font-semibold text-base px-10">
+                Chat on WhatsApp
+              </Button>
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};
+
+export default Index;

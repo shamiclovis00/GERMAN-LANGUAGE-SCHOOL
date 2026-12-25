@@ -1,0 +1,134 @@
+import { motion } from "framer-motion";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { CheckCircle } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+
+const Register = () => {
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState({
+    name: "", phone: "", email: "", level: "", time: "", mode: "",
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    const { error } = await supabase.from("registrations").insert({
+      user_id: user?.id || null,
+      full_name: form.name,
+      phone: form.phone,
+      email: form.email,
+      level: form.level,
+      preferred_time: form.time,
+      class_mode: form.mode,
+    });
+    setLoading(false);
+    if (error) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } else {
+      // Send registration details email to admin
+      try {
+        await supabase.functions.invoke("send-registration-email", {
+          body: {
+            full_name: form.name,
+            email: form.email,
+            phone: form.phone,
+            level: form.level,
+            preferred_time: form.time,
+            class_mode: form.mode,
+          },
+        });
+      } catch (emailError) {
+        console.error("Failed to send email:", emailError);
+        // Continue anyway, registration is already saved
+      }
+      setSubmitted(true);
+      toast({ title: "Registration submitted!", description: "We'll contact you shortly to confirm." });
+    }
+  };
+
+  if (submitted) {
+    return (
+      <div className="pt-16 min-h-screen flex items-center justify-center bg-background">
+        <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center p-12">
+          <div className="w-20 h-20 rounded-full bg-secondary/20 flex items-center justify-center mx-auto mb-6">
+            <CheckCircle className="w-10 h-10 text-secondary" />
+          </div>
+          <h2 className="font-display text-3xl font-bold text-foreground mb-4">Registration Received!</h2>
+          <p className="text-muted-foreground mb-2">Thank you, <strong>{form.name}</strong>.</p>
+          <p className="text-muted-foreground">We'll contact you on <strong>{form.phone}</strong> to confirm your enrollment.</p>
+        </motion.div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pt-16 min-h-screen">
+      <section className="bg-hero-gradient py-24">
+        <div className="container mx-auto px-4">
+          <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="font-display text-4xl md:text-5xl font-bold text-primary-foreground mb-4">
+            Register Now
+          </motion.h1>
+          <p className="text-primary-foreground/80 text-lg">Secure your spot in our next intake — April 13, 2026</p>
+        </div>
+      </section>
+
+      <section className="py-24 bg-background">
+        <div className="container mx-auto px-4 max-w-xl">
+          <div className="bg-card rounded-xl p-8 shadow-elevated">
+            <h2 className="font-display text-2xl font-bold text-foreground mb-6">Student Registration</h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <Input placeholder="Full Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+              <Input type="tel" placeholder="Phone Number" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
+              <Input type="email" placeholder="Email Address" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+
+              <Select onValueChange={(v) => setForm({ ...form, level: v })} required>
+                <SelectTrigger><SelectValue placeholder="Select Level" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="A1">A1 — Beginner</SelectItem>
+                  <SelectItem value="A2">A2 — Elementary</SelectItem>
+                  <SelectItem value="B1">B1 — Intermediate</SelectItem>
+                  <SelectItem value="B2">B2 — Upper Intermediate</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select onValueChange={(v) => setForm({ ...form, time: v })} required>
+                <SelectTrigger><SelectValue placeholder="Preferred Schedule" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="morning">Morning (Mon–Fri)</SelectItem>
+                  <SelectItem value="evening">Evening (Mon–Fri)</SelectItem>
+                  <SelectItem value="weekend">Weekend Classes</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select onValueChange={(v) => setForm({ ...form, mode: v })} required>
+                <SelectTrigger><SelectValue placeholder="Class Mode" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="inperson">In-Person (150,000 RWF → 130,000 RWF)</SelectItem>
+                  <SelectItem value="online">Online (60,000 RWF)</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Button type="submit" disabled={loading} className="w-full bg-secondary text-secondary-foreground hover:bg-secondary/90 font-bold text-base" size="lg">
+                {loading ? "Submitting..." : "Submit Registration"}
+              </Button>
+            </form>
+
+            <p className="text-xs text-muted-foreground mt-4 text-center">
+              After registering, we'll contact you via WhatsApp to confirm and arrange payment.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};
+
+export default Register;
