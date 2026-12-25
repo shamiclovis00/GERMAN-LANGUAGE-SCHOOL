@@ -4,6 +4,7 @@ import { Menu, X, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
+import { useIsAdmin } from "@/hooks/use-is-admin";
 import logo from "@/assets/logo.jpeg";
 
 const links = [
@@ -19,6 +20,7 @@ const Navbar = () => {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const { user } = useAuth();
+  const isAdmin = useIsAdmin();
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-card/90 backdrop-blur-md border-b border-border">
@@ -48,11 +50,18 @@ const Navbar = () => {
 
         <div className="hidden md:flex items-center gap-3">
           {user ? (
-            <Link to="/dashboard">
-              <Button className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold">
-                Dashboard
-              </Button>
-            </Link>
+            <>
+              {isAdmin && (
+                <Link to="/admin">
+                  <Button variant="outline" className="font-semibold">Admin</Button>
+                </Link>
+              )}
+              <Link to="/dashboard">
+                <Button className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold">
+                  Dashboard
+                </Button>
+              </Link>
+            </>
           ) : (
             <>
               <Link to="/login">
@@ -98,11 +107,18 @@ const Navbar = () => {
                 </Link>
               ))}
               {user ? (
+                <>
+                {isAdmin && (
+                  <Link to="/admin" onClick={() => setOpen(false)}>
+                    <Button variant="outline" className="w-full font-semibold mt-2">Admin</Button>
+                  </Link>
+                )}
                 <Link to="/dashboard" onClick={() => setOpen(false)}>
                   <Button className="w-full bg-primary text-primary-foreground font-semibold mt-2">
                     Dashboard
                   </Button>
                 </Link>
+                </>
               ) : (
                 <>
                   <Link to="/login" onClick={() => setOpen(false)}>

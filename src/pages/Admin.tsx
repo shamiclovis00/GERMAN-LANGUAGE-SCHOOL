@@ -1,167 +1,197 @@
-import { useEffect, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { useCallback, useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
+import { RefreshCw, ShieldAlert } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useIsAdmin } from "@/hooks/use-is-admin";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { Tables } from "@/integrations/supabase/types";
 
-interface Registration {
-  id: string;
-  full_name: string;
-  email: string;
-  phone: string;
-  level: string;
-  preferred_time: string;
-  class_mode: string;
-  status: string;
-  created_at: string;
-}
+type Registration = Tables<"registrations">;
+
+const STATUSES = ["pending", "approved", "rejected"] as const;
+
+const statusStyle: Record<string, string> = {
+  pending: "bg-amber-100 text-amber-800 hover:bg-amber-100",
+  approved: "bg-green-100 text-green-800 hover:bg-green-100",
+  rejected: "bg-red-100 text-red-800 hover:bg-red-100",
+};
+
+const timeLabel: Record<string, string> = { morning: "Morning", evening: "Evening", weekend: "Weekend" };
+const modeLabel: Record<string, string> = { inperson: "In-person", online: "Online" };
 
 export default function AdminDashboard() {
+  const { user, loading: authLoading } = useAuth();
+  const isAdmin = useIsAdmin();
+  const { toast } = useToast();
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    checkAdminAndFetch();
+  const fetchRegistrations = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    const { data, error } = await supabase
+      .from("registrations")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error) {
+      console.error("Error fetching registrations:", error);
+      setLoadError(error.message);
+    } else {
+      setRegistrations(data ?? []);
+    }
+    setLoading(false);
   }, []);
 
-  const checkAdminAndFetch = async () => {
-    try {
-      const { data, error: userError } = await supabase.auth.getUser();
-      if (userError) throw userError;
+  useEffect(() => {
+    if (isAdmin) fetchRegistrations();
+  }, [isAdmin, fetchRegistrations]);
 
-      const user = data?.user;
-      if (!user) {
-        window.location.href = '/login';
-        return;
-      }
+  const updateStatus = async (reg: Registration, status: string) => {
+    if (status === reg.status) return;
+    setSavingId(reg.id);
+    // .select() returns the changed rows, so a silently blocked update (0 rows) is caught too.
+    const { data, error } = await supabase
+      .from("registrations")
+      .update({ status })
+      .eq("id", reg.id)
+      .select();
+    setSavingId(null);
 
-      const { data: roleData, error } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', user.id)
-        .eq('role', 'admin')
-        .single();
-
-      if (error || !roleData) {
-        console.log('Not an admin user', error);
-        window.location.href = '/';
-        return;
-      }
-
-      setIsAdmin(true);
-      await fetchRegistrations();
-    } catch (error) {
-      console.error('Error checking admin:', error);
-      window.location.href = '/';
+    if (error || !data?.length) {
+      console.error("Error updating status:", error);
+      toast({
+        title: "Could not update status",
+        description: error?.message ?? "The change was not saved. Check that your account has admin rights.",
+        variant: "destructive",
+      });
+      return;
     }
+    setRegistrations((prev) => prev.map((r) => (r.id === reg.id ? data[0] : r)));
+    toast({ title: "Status updated", description: `${reg.full_name} is now ${status}.` });
   };
 
-  const fetchRegistrations = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('registrations')
-        .select('*')
-        .order('created_at', { ascending: false });
+  if (authLoading || (user && isAdmin === null)) {
+    return <div className="pt-16 min-h-screen flex items-center justify-center text-muted-foreground">Checking access…</div>;
+  }
+  if (!user) return <Navigate to="/login" replace />;
+  if (!isAdmin) {
+    return (
+      <div className="pt-16 min-h-screen flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <ShieldAlert className="w-12 h-12 text-accent mx-auto mb-4" />
+          <h1 className="font-display text-2xl font-bold text-foreground mb-2">Admins only</h1>
+          <p className="text-muted-foreground">
+            Your account ({user.email}) does not have admin access. Ask the school administrator to grant it.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
-      if (error) {
-        console.error('Error fetching registrations:', error);
-      } else {
-        setRegistrations(data || []);
-      }
-    } catch (error) {
-      console.error('Error:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const updateStatus = async (id: string, status: string) => {
-    try {
-      const { error } = await supabase
-        .from('registrations')
-        .update({ status })
-        .eq('id', id);
-
-      if (error) {
-        console.error('Error updating status:', error);
-      } else {
-        fetchRegistrations();
-      }
-    } catch (error) {
-      console.error('Error:', error);
-    }
-  };
-
-  if (loading) return <p>Loading...</p>;
-  if (!isAdmin) return <p>Access Denied. You are not an admin.</p>;
+  const counts = STATUSES.map((s) => ({ status: s, count: registrations.filter((r) => r.status === s).length }));
 
   return (
-    <div style={{ padding: '20px', fontFamily: 'Arial' }}>
-      <h1>Admin Dashboard - Manage Registrations</h1>
-      <p>Total Registrations: {registrations.length}</p>
+    <div className="pt-16 min-h-screen bg-background">
+      <section className="bg-hero-gradient py-12">
+        <div className="container mx-auto px-4 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="font-display text-3xl md:text-4xl font-bold text-primary-foreground mb-1">Admin Dashboard</h1>
+            <p className="text-primary-foreground/70">Manage student registrations</p>
+          </div>
+          <Button
+            variant="outline"
+            onClick={fetchRegistrations}
+            disabled={loading}
+            className="border-primary-foreground/30 text-primary-foreground bg-transparent hover:bg-primary-foreground/10"
+          >
+            <RefreshCw className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`} /> Refresh
+          </Button>
+        </div>
+      </section>
 
-      {registrations.length === 0 ? (
-        <p>No registrations yet.</p>
-      ) : (
-        <table border={1} style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-          <thead>
-            <tr style={{ backgroundColor: '#f0f0f0' }}>
-              <th style={{ padding: '10px' }}>Name</th>
-              <th style={{ padding: '10px' }}>Email</th>
-              <th style={{ padding: '10px' }}>Phone</th>
-              <th style={{ padding: '10px' }}>Level</th>
-              <th style={{ padding: '10px' }}>Preferred Time</th>
-              <th style={{ padding: '10px' }}>Class Mode</th>
-              <th style={{ padding: '10px' }}>Status</th>
-              <th style={{ padding: '10px' }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {registrations.map((registration) => (
-              <tr key={registration.id} style={{ borderBottom: '1px solid #ddd' }}>
-                <td style={{ padding: '10px' }}>{registration.full_name}</td>
-                <td style={{ padding: '10px' }}>{registration.email}</td>
-                <td style={{ padding: '10px' }}>{registration.phone}</td>
-                <td style={{ padding: '10px' }}>{registration.level}</td>
-                <td style={{ padding: '10px' }}>{registration.preferred_time}</td>
-                <td style={{ padding: '10px' }}>{registration.class_mode}</td>
-                <td style={{ padding: '10px' }}>
-                  <strong>{registration.status}</strong>
-                </td>
-                <td style={{ padding: '10px' }}>
-                  {registration.status === 'pending' && (
-                    <>
-                      <button
-                        onClick={() => updateStatus(registration.id, 'approved')}
-                        style={{
-                          marginRight: '5px',
-                          padding: '5px 10px',
-                          backgroundColor: '#4CAF50',
-                          color: 'white',
-                          border: 'none',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Approve
-                      </button>
-                      <button
-                        onClick={() => updateStatus(registration.id, 'rejected')}
-                        style={{
-                          padding: '5px 10px',
-                          backgroundColor: '#f44336',
-                          color: 'white',
-                          border: 'none',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Reject
-                      </button>
-                    </>
-                  )}
-                </td>
-              </tr>
+      <section className="py-10">
+        <div className="container mx-auto px-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+            <div className="bg-card rounded-xl p-5 shadow-card">
+              <p className="text-sm text-muted-foreground">Total</p>
+              <p className="font-display text-3xl font-bold text-foreground">{registrations.length}</p>
+            </div>
+            {counts.map(({ status, count }) => (
+              <div key={status} className="bg-card rounded-xl p-5 shadow-card">
+                <p className="text-sm text-muted-foreground capitalize">{status}</p>
+                <p className="font-display text-3xl font-bold text-foreground">{count}</p>
+              </div>
             ))}
-          </tbody>
-        </table>
-      )}
+          </div>
+
+          <div className="bg-card rounded-xl shadow-card overflow-hidden">
+            {loadError ? (
+              <div className="p-8 text-center">
+                <p className="text-destructive font-medium mb-3">Could not load registrations: {loadError}</p>
+                <Button onClick={fetchRegistrations}>Try again</Button>
+              </div>
+            ) : loading && registrations.length === 0 ? (
+              <p className="p-8 text-center text-muted-foreground">Loading registrations…</p>
+            ) : registrations.length === 0 ? (
+              <p className="p-8 text-center text-muted-foreground">No registrations yet.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead>Level</TableHead>
+                    <TableHead>Schedule</TableHead>
+                    <TableHead>Mode</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="w-[150px]">Change status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {registrations.map((r) => (
+                    <TableRow key={r.id}>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">
+                        {r.created_at ? new Date(r.created_at).toLocaleDateString() : "—"}
+                      </TableCell>
+                      <TableCell className="font-medium">{r.full_name}</TableCell>
+                      <TableCell>
+                        <a href={`mailto:${r.email}`} className="block text-primary hover:underline">{r.email}</a>
+                        <a href={`tel:${r.phone}`} className="block text-muted-foreground hover:text-foreground">{r.phone}</a>
+                      </TableCell>
+                      <TableCell>{r.level}</TableCell>
+                      <TableCell>{timeLabel[r.preferred_time] ?? r.preferred_time}</TableCell>
+                      <TableCell>{modeLabel[r.class_mode] ?? r.class_mode}</TableCell>
+                      <TableCell>
+                        <Badge className={`capitalize ${statusStyle[r.status] ?? ""}`}>{r.status}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Select value={r.status} onValueChange={(v) => updateStatus(r, v)} disabled={savingId === r.id}>
+                          <SelectTrigger className="h-9">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {STATUSES.map((s) => (
+                              <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
