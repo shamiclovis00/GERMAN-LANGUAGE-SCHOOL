@@ -14,3 +14,10 @@ export const upcomingIntake = (): string | null => {
   if (Number.isNaN(date.getTime()) || date < new Date()) return null;
   return date.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 };
+
+/** Official public address. Certificate verification links always point here. */
+export const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined)?.replace(/\/$/, "") || "https://germanlangschool.vercel.app";
+
+/** Shown wherever certificates appear. */
+export const CERTIFICATE_DISCLAIMER =
+  "Internal school certificate of course completion. It is not a Goethe-Institut, ÖSD or telc examination certificate.";

@@ -14,7 +14,7 @@ const Contact = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const text = [
-      "Hello German Language School M&K,",
+      "Hello German Language School,",
       "",
       form.message.trim(),
       "",
@@ -69,10 +69,9 @@ const Contact = () => {
               </div>
 
               <div className="mt-10 space-y-4">
-                <h3 className="font-display text-lg font-bold text-foreground">Our Branches</h3>
+                <h3 className="font-display text-lg font-bold text-foreground">Our Location</h3>
                 {[
-                  { city: "Kigali Branch (Kabeza)", detail: "Opposite Kanombe Sector Office" },
-                  { city: "Musanze Branch", detail: "Opposite GOICO" },
+                  { city: "Kabeza, Kigali", detail: "Opposite Kanombe Sector Office" },
                 ].map((b) => (
                   <div key={b.city} className="flex items-start gap-3">
                     <MapPin className="w-5 h-5 text-accent mt-0.5 shrink-0" />

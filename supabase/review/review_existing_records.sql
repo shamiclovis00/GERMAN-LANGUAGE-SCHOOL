@@ -57,9 +57,35 @@ ORDER BY p.level DESC, p.full_name;
 
 -- 6. Chat messages shown as "Admin". The table does not record who sent a
 --    message, so one a student faked cannot be told apart automatically.
---    The site has no admin reply screen yet, so any row here deserves a look.
+--    Before this update the site had no admin reply screen, so any row here deserves a look.
 SELECT m.id, m.created_at, u.email AS conversation_of, m.message
 FROM public.chat_messages m
 JOIN auth.users u ON u.id = m.user_id
 WHERE m.is_admin = true
 ORDER BY m.created_at DESC;
+
+-- 7. (before migration 3) Quiz results that will be kept but marked
+--    "not verified" because the browser scored them. Unusually high
+--    counts or perfect scores for one student are worth a look.
+SELECT u.email, count(*) AS results, round(avg(q.score::numeric / nullif(q.total, 0)) * 100) AS avg_pct,
+       count(*) FILTER (WHERE q.score = q.total) AS perfect
+FROM public.quiz_results q
+JOIN auth.users u ON u.id = q.user_id
+GROUP BY u.email
+ORDER BY results DESC;
+
+-- 8. Objects that migration 3 creates. All should be absent before it runs
+--    (expect 0 rows). If any exist, stop and compare them with the migration.
+SELECT 'table' AS kind, table_name AS name FROM information_schema.tables
+ WHERE table_schema = 'public' AND table_name IN ('assessments', 'assessment_questions')
+UNION ALL
+SELECT 'function', routine_name FROM information_schema.routines
+ WHERE routine_schema = 'public' AND routine_name IN ('get_assessment', 'get_weekly_assignment', 'submit_assessment', 'mark_conversation_read');
+
+-- 9. Row counts to compare before and after each migration (must not drop).
+SELECT (SELECT count(*) FROM public.registrations) AS registrations,
+       (SELECT count(*) FROM public.profiles) AS profiles,
+       (SELECT count(*) FROM public.quiz_results) AS quiz_results,
+       (SELECT count(*) FROM public.certificates) AS certificates,
+       (SELECT count(*) FROM public.chat_messages) AS chat_messages,
+       (SELECT count(*) FROM public.user_roles) AS user_roles;

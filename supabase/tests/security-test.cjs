@@ -1,10 +1,10 @@
-// Security tests for the GLS M&K Supabase schema, run in PGlite (real PostgreSQL).
-// Usage: node security-test.cjs <projectDir>   (needs: npm i @electric-sql/pglite)
+// Security tests for the school's Supabase schema, run in PGlite (real PostgreSQL).
+// Usage: npm run test:db
 const fs = require("fs");
 const path = require("path");
 const { PGlite } = require("@electric-sql/pglite");
 
-const projectDir = process.argv[2];
+const projectDir = process.argv[2] || path.resolve(__dirname, "../..");
 const withProposed = true;
 const migDir = path.join(projectDir, "supabase", "migrations");
 const proposed = path.join(projectDir, "supabase", "migrations", "20261225130000_academic_levels_and_certificates.sql");
@@ -157,7 +157,8 @@ const ok = (name, cond, detail = "") => { cond ? pass++ : fail++; console.log(`$
     ok("Old self-generated certificate kept but marked 'unverified'", legacy.status === "unverified");
     ok("Old certificate got a verification number", /^GLS-\d{4}-[0-9A-F]{10}$/.test(legacy.verification_code), legacy.verification_code);
     ok("Student cannot see unverified certificates", (await tryq(S1, `SELECT id FROM public.certificates`)).rows.length === 0);
-    ok("Unverified certificate fails public verification", (await tryq(null, `SELECT * FROM public.verify_certificate($1)`, [legacy.verification_code])).rows.length === 0);
+    const vu = await tryq(null, `SELECT status, full_name FROM public.verify_certificate($1)`, [legacy.verification_code]);
+    ok("Verify page reports old certificate as 'unverified' (not valid)", vu.rows?.length === 1 && vu.rows[0].status === "unverified" && vu.rows[0].full_name === null, JSON.stringify(vu));
     ok("Student cannot create a certificate", !(await tryq(S1, `INSERT INTO public.certificates (user_id, level, full_name) VALUES ($1,'B2','Me')`, [S1])).ok);
     ok("Student cannot issue a certificate via function", !(await tryq(S1, `SELECT * FROM public.issue_certificate($1,'B2')`, [S1])).ok);
     ok("Visitor cannot call issue function", !(await tryq(null, `SELECT * FROM public.issue_certificate($1,'B2')`, [S1])).ok);
@@ -189,6 +190,77 @@ const ok = (name, cond, detail = "") => { cond ? pass++ : fail++; console.log(`$
     ok("RLS still enabled on all tables", (await su(`SELECT bool_and(relrowsecurity) b FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'`))[0].b === true);
     const afterB = await counts();
     ok("No existing rows lost", Object.keys(beforeB).every((k) => Number(afterB[k]) >= Number(beforeB[k])), JSON.stringify({ beforeB, afterB }));
+
+    // ── Migration 3: server-graded assessments + chat ──
+    const beforeC = await counts();
+    await db.exec(fs.readFileSync(path.join(migDir, "20261225140000_server_graded_assessments_and_chat.sql"), "utf8"));
+    console.log("\n— Migration: server-graded assessments & chat —");
+    const bank = JSON.parse(fs.readFileSync(path.join(projectDir, "supabase", "seed", "assessments.json"), "utf8"));
+    const lesson = bank.lessons[0];
+    const lessonKey = lesson.questions.map((x) => x.correct);
+    const placeKey = bank.placement.questions.map((x) => x.correct);
+    const wrong = (key) => key.map((k) => (k + 1) % 4);
+
+    ok("All 75 questions loaded", (await su(`SELECT count(*)::int n FROM public.assessment_questions`))[0].n === 75);
+    const g = await tryq(null, `SELECT * FROM public.get_assessment($1)`, [lesson.id]);
+    ok("Visitor gets lesson questions", g.ok && g.rows.length === lessonKey.length, JSON.stringify(g).slice(0, 200));
+    ok("Questions come WITHOUT answers", g.rows.every((r) => !("correct_index" in r) && !JSON.stringify(r).includes("correct")));
+    ok("Weekly assignments are not served by get_assessment", (await tryq(S1, `SELECT * FROM public.get_assessment('assignment:A1:0')`)).rows.length === 0);
+    ok("Visitor cannot read the answer table", (await tryq(null, `SELECT * FROM public.assessment_questions`)).rows?.length === 0);
+    ok("Student cannot read the answer table", (await tryq(S1, `SELECT * FROM public.assessment_questions`)).rows?.length === 0);
+    ok("Admin can read the question bank", (await tryq(ADMIN, `SELECT * FROM public.assessment_questions`)).rows?.length === 75);
+    ok("Student can no longer insert a score directly", !(await tryq(S1, `INSERT INTO public.quiz_results (user_id, lesson_id, score, total) VALUES ($1,'x',10,10)`, [S1])).ok);
+    ok("Old browser-scored results kept, marked untrusted", (await su(`SELECT bool_and(NOT graded_on_server) b, count(*)::int n FROM public.quiz_results`))[0].n >= 1);
+
+    const sub1 = await tryq(S1, `SELECT * FROM public.submit_assessment($1, $2::int[])`, [lesson.id, lessonKey]);
+    ok("Server grades a perfect lesson attempt", sub1.ok && sub1.rows[0].score === lessonKey.length && sub1.rows[0].total === lessonKey.length, JSON.stringify(sub1));
+    ok("Correct answers revealed only after submitting", JSON.stringify(sub1.rows?.[0]?.correct) === JSON.stringify(lessonKey));
+    const rec = await su(`SELECT score, total, graded_on_server, lesson_id FROM public.quiz_results WHERE user_id=$1 AND assessment_id=$2`, [S1, lesson.id]);
+    ok("Result saved by the server, labelled with the lesson title", rec.length === 1 && rec[0].graded_on_server && rec[0].lesson_id === lesson.title);
+    ok("Wrong answers score 0", (await tryq(S1, `SELECT score FROM public.submit_assessment($1, $2::int[])`, [lesson.id, wrong(lessonKey)])).rows?.[0]?.score === 0);
+    ok("Wrong number of answers is rejected", !(await tryq(S1, `SELECT * FROM public.submit_assessment($1, $2::int[])`, [lesson.id, [0]])).ok);
+    const n0 = (await su(`SELECT count(*)::int n FROM public.quiz_results`))[0].n;
+    const guest = await tryq(null, `SELECT score FROM public.submit_assessment($1, $2::int[])`, [lesson.id, lessonKey]);
+    ok("Guest gets a score but nothing is saved", guest.ok && guest.rows[0].score === lessonKey.length && (await su(`SELECT count(*)::int n FROM public.quiz_results`))[0].n === n0);
+
+    const wa = await tryq(S1, `SELECT * FROM public.get_weekly_assignment()`);
+    const lvlS1 = (await su(`SELECT level FROM public.profiles WHERE id=$1`, [S1]))[0].level;
+    const expected = (await su(`SELECT public.current_assignment_id($1) id`, [lvlS1]))[0].id;
+    ok("Weekly assignment matches the student's OFFICIAL level", wa.ok && wa.rows[0].assessment_id === expected && wa.rows[0].level === lvlS1, JSON.stringify(wa).slice(0, 300));
+    ok("Weekly assignment questions come without answers", !JSON.stringify(wa.rows?.[0]?.questions ?? "").includes("correct"));
+    ok("Visitor cannot get a weekly assignment", !(await tryq(null, `SELECT * FROM public.get_weekly_assignment()`)).ok);
+    const otherLvl = lvlS1 === "A1" ? "A2" : "A1";
+    const otherId = (await su(`SELECT public.current_assignment_id($1) id`, [otherLvl]))[0].id;
+    const otherKey = (await su(`SELECT array_agg(correct_index ORDER BY position) k FROM public.assessment_questions WHERE assessment_id=$1`, [otherId]))[0].k;
+    ok("Student cannot submit another level's assignment", !(await tryq(S1, `SELECT * FROM public.submit_assessment($1, $2::int[])`, [otherId, otherKey])).ok);
+    const myKey = (await su(`SELECT array_agg(correct_index ORDER BY position) k FROM public.assessment_questions WHERE assessment_id=$1`, [expected]))[0].k;
+    const wsub = await tryq(S1, `SELECT * FROM public.submit_assessment($1, $2::int[])`, [expected, myKey]);
+    ok("Student can submit this week's assignment once", wsub.ok && wsub.rows[0].score === myKey.length, JSON.stringify(wsub));
+    ok("80%+ shows the next level as a suggestion only", (lvlS1 === "B2" ? wsub.rows[0].qualifies_for === null : wsub.rows[0].qualifies_for !== null) && (await su(`SELECT level FROM public.profiles WHERE id=$1`, [S1]))[0].level === lvlS1);
+    ok("Second attempt the same week is refused", !(await tryq(S1, `SELECT * FROM public.submit_assessment($1, $2::int[])`, [expected, myKey])).ok);
+    ok("Visitor cannot submit an assignment", !(await tryq(null, `SELECT * FROM public.submit_assessment($1, $2::int[])`, [expected, myKey])).ok);
+
+    const pb = await tryq(S2, `SELECT recommended_level FROM public.submit_assessment('placement', $1::int[])`, [placeKey]);
+    ok("Placement: all correct recommends B2", pb.rows?.[0]?.recommended_level === "B2", JSON.stringify(pb));
+    const pa = await tryq(S2, `SELECT recommended_level FROM public.submit_assessment('placement', $1::int[])`, [wrong(placeKey)]);
+    ok("Placement: all wrong recommends A1", pa.rows?.[0]?.recommended_level === "A1");
+    ok("Placement does not change the official level", (await su(`SELECT level FROM public.profiles WHERE id=$1`, [S2]))[0].level === "A1");
+    ok("Student cannot call the internal week helper", !(await tryq(S1, `SELECT public.current_assignment_id('A1')`)).ok);
+
+    await tryq(S1, `INSERT INTO public.chat_messages (user_id, message, is_admin, sender_id) VALUES ($1,'need help',false,$2)`, [S1, ADMIN]);
+    const cm = (await su(`SELECT sender_id, read_by_admin_at FROM public.chat_messages WHERE message='need help'`))[0];
+    ok("Chat: sender is recorded by the database (cannot be faked)", cm.sender_id === S1 && cm.read_by_admin_at === null, JSON.stringify(cm));
+    ok("Chat: student cannot mark messages read", !(await tryq(S1, `SELECT public.mark_conversation_read($1)`, [S1])).ok);
+    ok("Chat: student cannot edit messages", (await tryq(S1, `UPDATE public.chat_messages SET read_by_admin_at=now() WHERE user_id=$1 RETURNING id`, [S1])).rows?.length === 0);
+    const mr = await tryq(ADMIN, `SELECT public.mark_conversation_read($1) n`, [S1]);
+    ok("Chat: admin can mark a conversation read", mr.ok && mr.rows[0].n >= 1 && (await su(`SELECT count(*)::int n FROM public.chat_messages WHERE user_id=$1 AND NOT is_admin AND read_by_admin_at IS NULL`, [S1]))[0].n === 0);
+    await tryq(ADMIN, `INSERT INTO public.chat_messages (user_id, message, is_admin) VALUES ($1,'reply 2',true)`, [S1]);
+    ok("Chat: admin reply records the admin as sender", (await su(`SELECT sender_id FROM public.chat_messages WHERE message='reply 2'`))[0].sender_id === ADMIN);
+    ok("Chat: other students still cannot see the conversation", (await tryq(S2, `SELECT id FROM public.chat_messages WHERE user_id=$1`, [S1])).rows.length === 0);
+
+    ok("RLS enabled on every table (incl. new ones)", (await su(`SELECT bool_and(relrowsecurity) b FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'`))[0].b === true);
+    const afterC = await counts();
+    ok("No existing rows lost", Object.keys(beforeC).every((k) => Number(afterC[k]) >= Number(beforeC[k])), JSON.stringify({ beforeC, afterC }));
   }
 
   console.log(`\n${pass}/${pass + fail} security checks passed.`);

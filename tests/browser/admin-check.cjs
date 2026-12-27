@@ -3,7 +3,7 @@
 const path = require("path");
 const fs = require("fs");
 const [projectDir, outDir] = process.argv.slice(2);
-const { chromium } = require(path.join(projectDir, "node_modules", "playwright"));
+const { chromium } = require(path.resolve(projectDir, "node_modules", "playwright"));
 
 const BASE = "http://localhost:8080";
 const REF = "pfebumlfjqadipsgeupq";
@@ -36,6 +36,8 @@ async function newPage(browser, { viewport, loggedIn, admin, patchBlocked }) {
     const url = new URL(req.url());
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     if (url.pathname.endsWith("/rest/v1/user_roles")) return json(admin ? { role: "admin" } : null, admin ? 200 : 406).then(() => {});
+    if (url.pathname.endsWith("/rest/v1/chat_messages") && req.method() === "GET") return json([]).then(() => {});
+    if (url.pathname.endsWith("/rest/v1/profiles") && req.method() === "GET") return json([]).then(() => {});
     if (url.pathname.endsWith("/rest/v1/registrations")) {
       if (req.method() === "GET") return json(state.regs);
       if (req.method() === "PATCH") {
@@ -151,7 +153,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Mobile: changing status works", mOk);
     await page.screenshot({ path: path.join(outDir, "admin-mobile-after.png"), fullPage: true });
     check("Mobile: no unmocked Supabase calls", state.unexpected.length === 0, state.unexpected.join(", "));
-    await page.locator("nav button.md\\:hidden").click();
+    await page.getByRole("button", { name: /Open menu/ }).click();
     await page.waitForTimeout(600);
     const adminBtn = await page.getByRole("link", { name: "Admin", exact: true }).first().waitFor({ timeout: 3000 }).then(() => true, () => false);
     check("Mobile menu shows Admin button", adminBtn);

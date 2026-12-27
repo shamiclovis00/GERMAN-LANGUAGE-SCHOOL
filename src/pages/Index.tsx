@@ -1,9 +1,8 @@
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import { GraduationCap, Users, Clock, Award, BookOpen, ArrowRight, Star, MapPin, CheckCircle, ClipboardCheck } from "lucide-react";
+import { motion, MotionConfig } from "framer-motion";
+import { GraduationCap, Users, Clock, BookOpen, ArrowRight, Star, MapPin, CheckCircle, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import heroImg from "@/assets/hero-classroom.jpg";
-import logo from "@/assets/logo.jpeg";
 import { upcomingIntake } from "@/config/site";
 
 const fadeUp = {
@@ -21,74 +20,88 @@ const courses = [
   { level: "B2", title: "Upper Intermediate", desc: "Fluent discussions, complex texts, exam preparation", price: "150,000 RWF", color: "bg-red-500" },
 ];
 
-const testimonials = [
-  { name: "Jean Pierre M.", text: "GLS helped me pass my B1 exam and get accepted to study in Germany. Best decision ever!", rating: 5 },
-  { name: "Claudine U.", text: "The teachers are so patient and the schedule is flexible. I attend weekend classes and I'm loving it!", rating: 5 },
-  { name: "Patrick N.", text: "I started from zero German and now I can hold conversations after just 3 months at A2 level.", rating: 5 },
-];
-
 const Index = () => {
   const intake = upcomingIntake();
   return (
     <div className="min-h-screen">
       {/* Hero */}
-      <section className="relative min-h-[90vh] flex items-center overflow-hidden">
+      <section className="relative flex items-center overflow-hidden md:min-h-[78vh]" aria-labelledby="hero-heading">
         <div className="absolute inset-0">
-          <img src={heroImg} alt="German Language School classroom" className="w-full h-full object-cover" width={1920} height={1080} />
-          <div className="absolute inset-0 bg-hero-gradient opacity-80" />
+          <img
+            src={heroImg}
+            alt="Students studying German in a classroom"
+            className="w-full h-full object-cover object-[70%_center] md:object-center"
+            width={1920}
+            height={1080}
+          />
+          {/* Navy behind the text, fading so the photo stays visible on the right */}
+          <div className="absolute inset-0 bg-hero-overlay" />
         </div>
-        <div className="container mx-auto px-4 relative z-10 py-32">
-          <motion.div
-            initial="hidden"
-            animate="visible"
-            className="max-w-2xl"
-          >
-            <motion.div variants={fadeUp} custom={0} className="flex items-center gap-4 mb-6">
-              <img src={logo} alt="German Language School M&K" className="w-16 h-16 rounded-xl object-cover shadow-elevated" />
-              <div className="flex items-center gap-2">
-                <span className="inline-block w-3 h-5 bg-german-black rounded-sm" />
-                <span className="inline-block w-3 h-5 bg-german-red rounded-sm" />
-                <span className="inline-block w-3 h-5 bg-german-gold rounded-sm" />
-                <span className="text-primary-foreground/80 text-sm font-medium ml-2">Kigali & Musanze</span>
-              </div>
-            </motion.div>
-            <motion.h1 variants={fadeUp} custom={1} className="font-display text-4xl md:text-6xl font-bold text-primary-foreground leading-tight mb-6">
-              Learn German Fast &<br />
-              <span className="text-gradient-gold">Speak with Confidence</span>
-            </motion.h1>
-            <motion.p variants={fadeUp} custom={2} className="text-primary-foreground/80 text-lg md:text-xl mb-4 leading-relaxed">
-              Professional German courses from A1 to B2. Certified teachers, flexible schedules, and affordable fees.
+
+        <div className="container mx-auto px-4 relative z-10 pt-28 pb-14 md:pt-32 md:pb-24">
+          <MotionConfig reducedMotion="user">
+          <motion.div initial="hidden" animate="visible" className="max-w-2xl">
+            <motion.p variants={fadeUp} custom={0} className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6 text-sm font-medium text-primary-foreground/90">
+              <span className="flex h-4 w-6 flex-col overflow-hidden rounded-[3px] shadow-sm" aria-hidden="true">
+                <span className="flex-1 bg-german-black" />
+                <span className="flex-1 bg-german-red" />
+                <span className="flex-1 bg-german-gold" />
+              </span>
+              <span className="tracking-wide uppercase text-xs sm:text-sm">German Language Education</span>
+              <span className="hidden sm:inline text-primary-foreground/40" aria-hidden="true">|</span>
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="w-4 h-4 text-secondary" aria-hidden="true" />
+                Kabeza, Kigali
+              </span>
             </motion.p>
-            <motion.div variants={fadeUp} custom={2.5} className="inline-flex items-center gap-2 bg-secondary/90 text-secondary-foreground px-5 py-2.5 rounded-full mb-8 font-bold text-base shadow-elevated animate-pulse">
-              <Star className="w-5 h-5" />
-              {intake ? `New intake starting ${intake} — Enroll Now!` : "Enrolling now for our next intake!"}
-            </motion.div>
-            <motion.div variants={fadeUp} custom={3} className="flex flex-wrap gap-4">
-              <Link to="/register">
-                <Button size="lg" className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-bold text-base px-8">
-                  Start Learning <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
-              </Link>
-              <Link to="/courses">
-                <Button size="lg" className="bg-primary-foreground/20 text-primary-foreground border-2 border-primary-foreground/40 hover:bg-primary-foreground/30 font-semibold text-base px-8 backdrop-blur-sm">
-                  View Courses
-                </Button>
-              </Link>
+
+            <motion.h1
+              id="hero-heading"
+              variants={fadeUp}
+              custom={1}
+              className="font-display text-[2.5rem] leading-[1.1] sm:text-5xl md:text-6xl lg:text-[4rem] font-bold text-primary-foreground mb-5"
+            >
+              Learn German.
+              <br />
+              <span className="text-gradient-gold">Open New Doors.</span>
+            </motion.h1>
+
+            <motion.p variants={fadeUp} custom={2} className="text-primary-foreground/85 text-base sm:text-lg md:text-xl mb-6 leading-relaxed max-w-xl">
+              Build practical German language skills from A1 to B2 with experienced teachers, interactive lessons and flexible study schedules.
+            </motion.p>
+
+            {intake && (
+              <motion.p variants={fadeUp} custom={2.5} className="inline-flex items-center gap-2 rounded-full border border-secondary/50 bg-navy-deep/40 px-4 py-2 mb-6 text-sm font-semibold text-primary-foreground backdrop-blur-sm">
+                <span className="h-2 w-2 rounded-full bg-secondary" aria-hidden="true" />
+                Now accepting registrations · next intake starts {intake}
+              </motion.p>
+            )}
+
+            <motion.div variants={fadeUp} custom={3} className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+              <Button asChild size="lg" className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-bold text-base px-8 h-12 shadow-elevated">
+                <Link to="/courses">
+                  Explore Our Courses <ArrowRight className="w-4 h-4 ml-2" aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="bg-transparent text-primary-foreground border-2 border-primary-foreground/60 hover:bg-primary-foreground hover:text-primary font-semibold text-base px-8 h-12">
+                <Link to="/register">Register for Next Intake</Link>
+              </Button>
             </motion.div>
 
-            <motion.div variants={fadeUp} custom={4} className="mt-10 flex flex-wrap gap-6">
+            <motion.ul variants={fadeUp} custom={4} className="mt-8 md:mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm text-primary-foreground/80" aria-label="Course highlights">
               {[
-                { icon: Users, label: "500+ Students" },
-                { icon: Award, label: "Certified Teachers" },
-                { icon: Clock, label: "Flexible Schedule" },
+                { icon: GraduationCap, label: "Levels A1 to B2" },
+                { icon: Users, label: "In-class & online" },
+                { icon: Clock, label: "Morning, evening & weekend" },
               ].map((item) => (
-                <div key={item.label} className="flex items-center gap-2 text-primary-foreground/70 text-sm">
-                  <item.icon className="w-4 h-4 text-secondary" />
+                <li key={item.label} className="flex items-center gap-2">
+                  <item.icon className="w-4 h-4 text-secondary" aria-hidden="true" />
                   {item.label}
-                </div>
+                </li>
               ))}
-            </motion.div>
+            </motion.ul>
           </motion.div>
+          </MotionConfig>
         </div>
       </section>
 
@@ -126,7 +139,7 @@ const Index = () => {
         <div className="container mx-auto px-4">
           <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} className="text-center mb-16">
             <motion.h2 variants={fadeUp} custom={0} className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">
-              Why Choose <span className="text-primary">GLS M&K</span>?
+              Why Choose <span className="text-primary">German Language School</span>?
             </motion.h2>
             <motion.p variants={fadeUp} custom={1} className="text-muted-foreground max-w-xl mx-auto">
               We provide the best German learning experience in Rwanda with proven results.
@@ -198,21 +211,20 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Branches */}
+      {/* Location */}
       <section className="py-24 bg-background">
         <div className="container mx-auto px-4">
           <div className="text-center mb-16">
-            <h2 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">Our Branches</h2>
+            <h2 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">Our Location</h2>
           </div>
-          <div className="grid md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+          <div className="max-w-md mx-auto">
             {[
               { city: "Kigali", location: "Kabeza — Opposite Kanombe Sector Office", schedule: ["Monday – Friday", "Weekend Classes", "Online Program"] },
-              { city: "Musanze", location: "Opposite GOICO", schedule: ["Monday – Friday", "Weekend Classes", "Online Program"] },
             ].map((branch) => (
               <div key={branch.city} className="bg-card rounded-xl p-8 shadow-card">
                 <div className="flex items-center gap-3 mb-4">
                   <MapPin className="w-6 h-6 text-accent" />
-                  <h3 className="font-display text-2xl font-bold text-foreground">{branch.city} Branch</h3>
+                  <h3 className="font-display text-2xl font-bold text-foreground">Kabeza, {branch.city}</h3>
                 </div>
                 <p className="text-muted-foreground mb-4">{branch.location}</p>
                 <div className="space-y-2">
@@ -224,36 +236,6 @@ const Index = () => {
                   ))}
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonials */}
-      <section className="py-24 bg-muted">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">Student Success Stories</h2>
-          </div>
-          <div className="grid md:grid-cols-3 gap-8">
-            {testimonials.map((t, i) => (
-              <motion.div
-                key={t.name}
-                initial="hidden"
-                whileInView="visible"
-                viewport={{ once: true }}
-                variants={fadeUp}
-                custom={i}
-                className="bg-card rounded-xl p-8 shadow-card"
-              >
-                <div className="flex gap-1 mb-4">
-                  {Array.from({ length: t.rating }).map((_, j) => (
-                    <Star key={j} className="w-4 h-4 fill-secondary text-secondary" />
-                  ))}
-                </div>
-                <p className="text-foreground mb-6 leading-relaxed italic">"{t.text}"</p>
-                <p className="font-semibold text-primary text-sm">{t.name}</p>
-              </motion.div>
             ))}
           </div>
         </div>

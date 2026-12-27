@@ -110,6 +110,18 @@
     background: var(--gradient-hero);
   }
 
+  /* Homepage hero: solid navy behind the text, photo visible on the right */
+  .bg-hero-overlay {
+    background:
+      linear-gradient(90deg, hsl(213 80% 14% / 0.92) 0%, hsl(213 75% 18% / 0.82) 45%, hsl(213 70% 24% / 0.45) 75%, hsl(213 70% 28% / 0.25) 100%),
+      linear-gradient(0deg, hsl(213 80% 12% / 0.35) 0%, transparent 40%);
+  }
+  @media (max-width: 767px) {
+    .bg-hero-overlay {
+      background: linear-gradient(180deg, hsl(213 80% 14% / 0.82) 0%, hsl(213 75% 18% / 0.86) 100%);
+    }
+  }
+
   .bg-gold-gradient {
     background: var(--gradient-gold);
   }

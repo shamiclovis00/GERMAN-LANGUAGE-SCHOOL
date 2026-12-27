@@ -21,6 +21,7 @@ const LiveChat = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -42,7 +43,8 @@ const LiveChat = () => {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "chat_messages", filter: `user_id=eq.${user.id}` },
         (payload) => {
-          setMessages((prev) => [...prev, payload.new as ChatMessage]);
+          const m = payload.new as ChatMessage;
+          setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
         }
       )
       .subscribe();
@@ -60,12 +62,18 @@ const LiveChat = () => {
     e.preventDefault();
     if (!input.trim() || !user) return;
     setSending(true);
-    await supabase.from("chat_messages").insert({
-      user_id: user.id,
-      message: input.trim(),
-      is_admin: false,
-    });
-    setInput("");
+    setSendError(null);
+    const { data, error } = await supabase
+      .from("chat_messages")
+      .insert({ user_id: user.id, message: input.trim(), is_admin: false })
+      .select()
+      .single();
+    if (error) {
+      setSendError("Message not sent. Please try again.");
+    } else {
+      setInput("");
+      if (data) setMessages((prev) => (prev.some((x) => x.id === data.id) ? prev : [...prev, data]));
+    }
     setSending(false);
   };
 
@@ -86,13 +94,13 @@ const LiveChat = () => {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-36 right-6 z-50 w-80 sm:w-96 bg-card rounded-xl shadow-elevated border border-border overflow-hidden flex flex-col"
+            className="fixed bottom-36 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] max-w-sm sm:w-96 bg-card rounded-xl shadow-elevated border border-border overflow-hidden flex flex-col"
             style={{ maxHeight: "70vh" }}
           >
             {/* Header */}
             <div className="bg-primary p-4">
               <h3 className="font-display font-bold text-primary-foreground text-sm">💬 Live Support</h3>
-              <p className="text-primary-foreground/70 text-xs">German Language School M&K</p>
+              <p className="text-primary-foreground/70 text-xs">GERMAN LANGUAGE SCHOOL</p>
             </div>
 
             {!user ? (
@@ -134,16 +142,18 @@ const LiveChat = () => {
                   <div ref={bottomRef} />
                 </div>
 
+                {sendError && <p role="alert" className="px-3 pt-2 text-xs text-destructive">{sendError}</p>}
                 {/* Input */}
                 <form onSubmit={sendMessage} className="p-3 border-t border-border flex gap-2">
                   <Input
                     placeholder="Type a message..."
+                    aria-label="Message"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     className="text-sm"
                     disabled={sending}
                   />
-                  <Button type="submit" size="icon" disabled={sending || !input.trim()} className="shrink-0 bg-primary text-primary-foreground">
+                  <Button type="submit" size="icon" aria-label="Send message" disabled={sending || !input.trim()} className="shrink-0 bg-primary text-primary-foreground">
                     <Send className="w-4 h-4" />
                   </Button>
                 </form>

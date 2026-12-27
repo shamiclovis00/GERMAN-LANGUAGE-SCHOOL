@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshCw, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,9 @@ export default function RegistrationsPanel() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<string>("all");
+  const [names, setNames] = useState<Record<string, string>>({});
 
   const fetchRegistrations = useCallback(async () => {
     setLoading(true);
@@ -40,6 +44,12 @@ export default function RegistrationsPanel() {
       setLoadError(error.message);
     } else {
       setRegistrations(data ?? []);
+      // Names of the admins who changed statuses (admins can read all profiles).
+      const ids = [...new Set((data ?? []).map((r) => r.status_changed_by).filter((x): x is string => !!x))];
+      if (ids.length) {
+        const { data: people } = await supabase.from("profiles").select("id, full_name").in("id", ids);
+        setNames(Object.fromEntries((people ?? []).map((p) => [p.id, p.full_name || "Admin"])));
+      }
     }
     setLoading(false);
   }, []);
@@ -86,15 +96,48 @@ export default function RegistrationsPanel() {
   );
 
   const statusBadge = (r: Registration) => (
-    <Badge className={`capitalize ${statusStyle[r.status] ?? ""}`}>{r.status}</Badge>
+    <div>
+      <Badge className={`capitalize ${statusStyle[r.status] ?? ""}`}>{r.status}</Badge>
+      {r.status_changed_at && (
+        <p className="text-[11px] text-muted-foreground mt-1 whitespace-nowrap">
+          by {r.status_changed_by ? names[r.status_changed_by] ?? "admin" : "system"} · {new Date(r.status_changed_at).toLocaleDateString()}
+        </p>
+      )}
+    </div>
   );
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return registrations.filter(
+      (r) =>
+        (filter === "all" || r.status === filter) &&
+        (!q || `${r.full_name} ${r.email} ${r.phone} ${r.level}`.toLowerCase().includes(q)),
+    );
+  }, [registrations, query, filter]);
 
   const counts = STATUSES.map((s) => ({ status: s, count: registrations.filter((r) => r.status === s).length }));
 
   return (
     <div>
-      <div className="flex justify-end mb-4">
-        <Button variant="outline" size="sm" onClick={fetchRegistrations} disabled={loading}>
+      <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between mb-4">
+        <div className="flex flex-col sm:flex-row gap-3 flex-1">
+          <div className="relative sm:w-72">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email, phone, level" className="pl-9" aria-label="Search registrations" />
+          </div>
+          <Select value={filter} onValueChange={setFilter}>
+            <SelectTrigger className="sm:w-40 h-10" aria-label="Filter by status">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              {STATUSES.map((st) => (
+                <SelectItem key={st} value={st} className="capitalize">{st}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button variant="outline" size="sm" onClick={fetchRegistrations} disabled={loading} className="self-end sm:self-auto">
           <RefreshCw className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`} /> Refresh
         </Button>
       </div>
@@ -121,11 +164,13 @@ export default function RegistrationsPanel() {
           <p className="p-8 text-center text-muted-foreground">Loading registrations…</p>
         ) : registrations.length === 0 ? (
           <p className="p-8 text-center text-muted-foreground">No registrations yet.</p>
+        ) : shown.length === 0 ? (
+          <p className="p-8 text-center text-muted-foreground">No registrations match your search.</p>
         ) : (
           <>
           {/* Phones: one card per registration */}
           <ul className="md:hidden divide-y divide-border">
-            {registrations.map((r) => (
+            {shown.map((r) => (
               <li key={r.id} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -166,7 +211,7 @@ export default function RegistrationsPanel() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {registrations.map((r) => (
+              {shown.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell className="whitespace-nowrap text-muted-foreground">
                     {r.created_at ? new Date(r.created_at).toLocaleDateString() : "—"}
