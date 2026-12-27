@@ -8,12 +8,16 @@ import RegistrationsPanel from "@/components/admin/RegistrationsPanel";
 import StudentsPanel from "@/components/admin/StudentsPanel";
 import CertificatesPanel from "@/components/admin/CertificatesPanel";
 import ChatPanel from "@/components/admin/ChatPanel";
+import OverviewPanel from "@/components/admin/OverviewPanel";
+import LearningPanel from "@/components/admin/LearningPanel";
+import ReportsPanel from "@/components/admin/ReportsPanel";
 
 export default function AdminDashboard() {
   const { user, loading: authLoading } = useAuth();
   const isAdmin = useIsAdmin();
   const [unread, setUnread] = useState(0);
   const [certReload, setCertReload] = useState(0);
+  const [tab, setTab] = useState("overview");
 
   if (authLoading || (user && isAdmin === null)) {
     return <div className="pt-16 min-h-screen flex items-center justify-center text-muted-foreground">Checking access…</div>;
@@ -38,33 +42,45 @@ export default function AdminDashboard() {
       <section className="bg-hero-gradient py-12">
         <div className="container mx-auto px-4">
           <h1 className="font-display text-3xl md:text-4xl font-bold text-primary-foreground mb-1">Admin Dashboard</h1>
-          <p className="text-primary-foreground/70">Registrations, student levels and certificates</p>
+          <p className="text-primary-foreground/70">Admissions, students, teaching, certificates and messages, in one place</p>
         </div>
       </section>
 
       <section className="pt-8 pb-32 md:pb-10">
         <div className="container mx-auto px-4">
-          <Tabs defaultValue="registrations">
-            <TabsList className="mb-6 w-full sm:w-auto h-auto grid grid-cols-2 sm:grid-cols-4 sm:inline-flex">
-              <TabsTrigger value="registrations">Registrations</TabsTrigger>
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList className="mb-6 w-full sm:w-auto h-auto grid grid-cols-2 sm:grid-cols-4 lg:inline-flex">
+              <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="admissions">Admissions</TabsTrigger>
               <TabsTrigger value="students">Students</TabsTrigger>
+              <TabsTrigger value="learning">Learning</TabsTrigger>
               <TabsTrigger value="certificates">Certificates</TabsTrigger>
-              <TabsTrigger value="chat">
-                Live chat
+              <TabsTrigger value="messages">
+                Messages
                 {unread > 0 && <span className="ml-1.5 text-[11px] bg-accent text-accent-foreground rounded-full px-1.5" aria-label={`${unread} unread`}>{unread}</span>}
               </TabsTrigger>
+              <TabsTrigger value="reports">Reports</TabsTrigger>
             </TabsList>
-            <TabsContent value="registrations">
+            <TabsContent value="overview">
+              <OverviewPanel unread={unread} onOpen={setTab} />
+            </TabsContent>
+            <TabsContent value="admissions">
               <RegistrationsPanel />
             </TabsContent>
             <TabsContent value="students">
               <StudentsPanel onCertificateIssued={() => setCertReload((n) => n + 1)} />
             </TabsContent>
+            <TabsContent value="learning">
+              <LearningPanel />
+            </TabsContent>
             <TabsContent value="certificates">
               <CertificatesPanel reloadKey={certReload} />
             </TabsContent>
+            <TabsContent value="reports">
+              <ReportsPanel />
+            </TabsContent>
             {/* Kept mounted so the unread count on the tab stays live. */}
-            <TabsContent value="chat" forceMount className="data-[state=inactive]:hidden">
+            <TabsContent value="messages" forceMount className="data-[state=inactive]:hidden">
               <ChatPanel onUnreadChange={setUnread} />
             </TabsContent>
           </Tabs>

@@ -107,7 +107,14 @@ async function open(browser, { viewport, who, db }) {
       if (who) db.quiz.push({ id: `srv${db.quiz.length}`, user_id: who, lesson_id: a.kind === "assignment" ? `${a.level}-week-1` : a.title, score, total: n, graded_on_server: true, assessment_id: a.id, completed_at: new Date().toISOString() });
       return json([{ score, total: n, correct: key, recommended_level: rec, qualifies_for: nxt }]);
     }
-    if (p.endsWith("/user_roles")) return who === ADMIN ? json({ role: "admin" }) : json(null, 406);
+    // Count-only requests (Overview cards): answer with a count header like PostgREST, never data.
+    if (method === "HEAD" && p.includes("/rest/v1/")) return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-expose-headers": "content-range", "content-range": "*/0" }, body: "" });
+    if (p.endsWith("/user_roles")) {
+      if (method !== "GET") { db.unexpected.push(`${method} user_roles`); return json({ message: "denied" }, 403); }
+      // maybeSingle() asks for one object; a plain select gets a list, as from the real database.
+      if ((req.headers()["accept"] || "").includes("vnd.pgrst.object")) return who === ADMIN ? json({ role: "admin" }) : json(null, 406);
+      return json(who === ADMIN ? [{ user_id: ADMIN }] : []);
+    }
     if (p.endsWith("/profiles")) {
       if (method === "GET") { let rows = db.profiles; const idf = url.searchParams.get("id") || ""; if (idf.startsWith("in.(")) { const ids = idf.slice(4, -1).split(","); rows = rows.filter((r) => ids.includes(r.id)); } else if (eq("id")) rows = rows.filter((r) => r.id === eq("id")); return json(single ? rows[0] ?? null : rows); }
       if (method === "PATCH") {
@@ -330,6 +337,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
     const db = freshDb();
     const { ctx, page, errors } = await open(browser, { viewport, who: ADMIN, db });
     await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("tab", { name: "Admissions" }).click();
     await vis(page.getByText("Jean Bosco")).waitFor({ timeout: 10000 });
     check(`[${tag}] Registration shows who changed status`, await vis(page.getByText(/by Admin User/)).waitFor({ timeout: 5000 }).then(() => true, () => false));
     await page.getByLabel("Search registrations").fill("jean");
@@ -339,7 +347,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
     await page.getByRole("option", { name: "approved" }).click();
     check(`[${tag}] Status filter works`, (await page.getByText("Jean Bosco").filter({ visible: true }).count()) === 0 && await vis(page.getByText("Aline Uwase")).isVisible());
 
-    const chatTab = page.getByRole("tab", { name: /Live chat/ });
+    const chatTab = page.getByRole("tab", { name: /^Messages/ });
     check(`[${tag}] Chat tab shows unread count`, /1/.test(await chatTab.innerText()));
     await chatTab.click();
     await vis(page.getByRole("button", { name: /Aline Uwase/ })).click();

@@ -24,22 +24,67 @@ const sampleRegs = () => [
   { id: "r3", user_id: null, full_name: "Grace Ingabire", phone: "+250788000003", email: "grace@example.com", level: "A2", preferred_time: "evening", class_mode: "inperson", status: "rejected", created_at: "2026-12-15T10:00:00Z" },
 ];
 
+const sampleProfiles = () => [
+  { id: USER_ID, full_name: "School Admin", phone: null, level: null, requested_level: null, created_at: "2026-12-01T08:00:00Z" },
+  { id: "s1", full_name: "Aline Uwase", phone: "=1+1", level: "A1", requested_level: "A2", created_at: "2026-12-20T10:05:00Z" },
+  { id: "s2", full_name: "Eric Mugisha", phone: "+250788000002", level: "B1", requested_level: null, created_at: "2026-12-21T10:05:00Z" },
+];
+const sampleAssessments = () => [
+  { id: "lesson:Greetings", kind: "lesson", level: "A1", slot: null, title: "Greetings quiz" },
+  { id: "assignment:A1:1", kind: "assignment", level: "A1", slot: 1, title: "A1 weekly assignment 1" },
+  { id: "placement", kind: "placement", level: null, slot: null, title: "Placement test" },
+];
+const sampleQuestions = () => [
+  { assessment_id: "lesson:Greetings", position: 1, prompt: "Wie sagt man 'Hello'?", options: ["Tschüss", "Hallo", "Danke"], correct_index: 1, level: "A1" },
+  { assessment_id: "lesson:Greetings", position: 2, prompt: "Guten Morgen means…", options: ["Good night", "Good morning"], correct_index: 1, level: "A1" },
+];
+const sampleResults = () => [
+  { user_id: "s1", assessment_id: "lesson:Greetings", lesson_id: null, score: 2, total: 2, graded_on_server: true, completed_at: new Date().toISOString(), answers: null },
+  { user_id: "s2", assessment_id: "lesson:Greetings", lesson_id: null, score: 1, total: 2, graded_on_server: true, completed_at: new Date().toISOString(), answers: null },
+];
+const sampleCerts = () => [
+  { id: "c1", user_id: "s2", full_name: "Eric Mugisha", level: "A2", status: "unverified", verification_code: "GLS-TEST-0001", issued_at: "2026-12-22T09:00:00Z", issued_by: null, revoked_at: null },
+];
+
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
 
 async function newPage(browser, { viewport, loggedIn, admin, patchBlocked }) {
   const ctx = await browser.newContext({ viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500 });
-  const state = { regs: sampleRegs(), patches: [], unexpected: [] };
+  const state = { regs: sampleRegs(), patches: [], unexpected: [], writes: [] };
+  const readOnly = { profiles: sampleProfiles(), assessments: sampleAssessments(), assessment_questions: sampleQuestions(), quiz_results: sampleResults(), certificates: sampleCerts() };
   // Catch-all: no request may reach the real Supabase project.
   await ctx.route(/supabase\.co/, async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-    if (url.pathname.endsWith("/rest/v1/user_roles")) return json(admin ? { role: "admin" } : null, admin ? 200 : 406).then(() => {});
+    const wantsObject = (req.headers()["accept"] || "").includes("vnd.pgrst.object");
+    if (url.pathname.endsWith("/rest/v1/user_roles")) {
+      if (req.method() !== "GET") { state.writes.push(`${req.method()} user_roles`); return json({ message: "denied" }, 403); }
+      if (wantsObject) return json(admin ? { role: "admin" } : null, admin ? 200 : 406).then(() => {});
+      return json(admin ? [{ user_id: USER_ID }] : []).then(() => {});
+    }
+    const table = url.pathname.split("/rest/v1/")[1];
+    if (table && table in readOnly && table !== "profiles") {
+      if (req.method() === "GET") return json(readOnly[table]);
+      if (req.method() === "HEAD") {
+        let rows = readOnly[table];
+        const st = url.searchParams.get("status");
+        if (st) rows = rows.filter((r) => r.status === st.replace("eq.", ""));
+        return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-expose-headers": "content-range", "content-range": `*/${rows.length}` }, body: "" });
+      }
+      state.writes.push(`${req.method()} ${table}`);
+      return json({ message: "unexpected write" }, 403);
+    }
     if (url.pathname.endsWith("/rest/v1/chat_messages") && req.method() === "GET") return json([]).then(() => {});
-    if (url.pathname.endsWith("/rest/v1/profiles") && req.method() === "GET") return json([]).then(() => {});
+    if (url.pathname.endsWith("/rest/v1/profiles") && req.method() === "GET") return json(readOnly.profiles).then(() => {});
     if (url.pathname.endsWith("/rest/v1/registrations")) {
       if (req.method() === "GET") return json(state.regs);
+      if (req.method() === "HEAD") {
+        const st = (url.searchParams.get("status") || "").replace("eq.", "");
+        const n = st ? state.regs.filter((r) => r.status === st).length : state.regs.length;
+        return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-expose-headers": "content-range", "content-range": `*/${n}` }, body: "" });
+      }
       if (req.method() === "PATCH") {
         const body = JSON.parse(req.postData() || "{}");
         const id = (url.searchParams.get("id") || "").replace("eq.", "");
@@ -61,6 +106,12 @@ async function newPage(browser, { viewport, loggedIn, admin, patchBlocked }) {
   page.on("pageerror", (e) => errors.push(e.message));
   return { ctx, page, state, errors };
 }
+
+const openTab = async (page, name) => {
+  const t = page.getByRole("tab", { name: new RegExp("^" + name) });
+  await t.waitFor({ timeout: 10000 });
+  await t.click();
+};
 
 const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
@@ -95,6 +146,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
   {
     const { ctx, page, state, errors } = await newPage(browser, { viewport: desktop, loggedIn: true, admin: true });
     await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    await openTab(page, "Admissions");
     const loaded = await page.getByText("Aline Uwase").filter({ visible: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
     check("Admin sees registrations table", loaded);
     check("Admin button shown in desktop menu", (await page.getByRole("link", { name: "Admin", exact: true }).count()) === 1);
@@ -126,6 +178,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
   {
     const { ctx, page, state } = await newPage(browser, { viewport: desktop, loggedIn: true, admin: true, patchBlocked: true });
     await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    await openTab(page, "Admissions");
     await page.getByText("Aline Uwase").filter({ visible: true }).waitFor({ timeout: 10000 });
     const row = page.getByRole("row").filter({ hasText: "Aline Uwase" });
     await row.getByRole("combobox").click();
@@ -140,6 +193,11 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
   {
     const { ctx, page, errors, state } = await newPage(browser, { viewport: mobile, loggedIn: true, admin: true });
     await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    const tabsFit = await page.getByRole("tablist").evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }).catch(() => false);
+    check("Mobile: all 7 dashboard tabs fit on screen", tabsFit && (await page.getByRole("tab").count()) === 7);
+    await page.screenshot({ path: path.join(outDir, "admin-mobile-overview.png"), fullPage: true });
+    check("Mobile: overview has no sideways scroll", await noHorizontalOverflow(page));
+    await openTab(page, "Admissions");
     await page.getByText("Aline Uwase").filter({ visible: true }).waitFor({ timeout: 10000 });
     await page.screenshot({ path: path.join(outDir, "admin-mobile.png"), fullPage: true });
     check("Mobile: no sideways page scroll (table scrolls inside its box)", await noHorizontalOverflow(page));
@@ -159,6 +217,55 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Mobile menu shows Admin button", adminBtn);
     await page.screenshot({ path: path.join(outDir, "admin-mobile-menu.png") });
     check("Admin mobile: no page errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // F. Admin: Overview, Learning and Reports are read-only and show real figures
+  {
+    const { ctx, page, state, errors } = await newPage(browser, { viewport: desktop, loggedIn: true, admin: true });
+    await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    check("Overview is the first tab", (await page.getByRole("tab", { selected: true }).innerText()).trim() === "Overview");
+    const card = (label) => page.getByRole("button", { name: new RegExp("^" + label + ": ") });
+    await card("Students").waitFor({ timeout: 10000 });
+    await page.waitForFunction(() => !document.body.innerText.includes("…"), null, { timeout: 10000 }).catch(() => {});
+    const label = async (l) => (await card(l).getAttribute("aria-label")) || "";
+    check("Overview: students excludes the admin (2)", /Students: 2\./.test(await label("Students")), await label("Students"));
+    check("Overview: pending registrations = 1", /Pending registrations: 1\./.test(await label("Pending registrations")), await label("Pending registrations"));
+    check("Overview: certificates to review = 1", /Certificates to review: 1\./.test(await label("Certificates to review")), await label("Certificates to review"));
+    check("Overview: quiz results this week = 2", /Quiz results this week: 2\./.test(await label("Quiz results this week")), await label("Quiz results this week"));
+    check("Overview: next intake shows 'Not set' (none configured)", await page.getByText("Not set", { exact: true }).isVisible());
+    check("Overview: recent activity lists a registration", await page.getByText("Grace Ingabire registered for A2").isVisible());
+    check("Overview: 'Not set up yet' card lists payments and attendance", (await page.getByText("Payments and balances").isVisible()) && (await page.getByText("Attendance", { exact: true }).isVisible()));
+    await page.screenshot({ path: path.join(outDir, "admin-overview.png"), fullPage: true });
+    await card("Pending registrations").click();
+    check("Overview card opens Admissions tab", (await page.getByRole("tab", { selected: true }).innerText()).trim() === "Admissions");
+
+    await openTab(page, "Learning");
+    await page.getByText("Greetings quiz").waitFor({ timeout: 10000 });
+    check("Learning: summary counts quizzes, questions, results", await page.getByText("3 quizzes · 2 questions · 2 results marked by the database").isVisible());
+    check("Learning: per-quiz attempts and average", await page.getByText("2 questions · 2 attempts · avg 75%").isVisible());
+    await page.getByRole("button", { name: /Greetings quiz/ }).click();
+    const marked = (await page.locator("li:has(> span.sr-only)").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+    check("Learning: expanding a quiz marks exactly the correct answers", JSON.stringify(marked) === JSON.stringify(["Hallo (correct answer)", "Good morning (correct answer)"]), JSON.stringify(marked));
+    check("Learning: German text intact", await page.getByText("Tschüss").isVisible());
+    await page.screenshot({ path: path.join(outDir, "admin-learning.png"), fullPage: true });
+
+    await openTab(page, "Reports");
+    check("Reports: privacy warning shown", await page.getByText(/contain students' personal details/).isVisible());
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download Students report" }).click()]);
+    const csv = fs.readFileSync(await dl.path(), "utf8");
+    check("Reports: students CSV named by date", /^gls-students-\d{4}-\d{2}-\d{2}\.csv$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+    check("Reports: students CSV excludes the admin", !csv.includes("School Admin") && csv.includes("Aline Uwase") && csv.includes("Eric Mugisha"));
+    check("Reports: formula-like cell neutralised", csv.includes("'=1+1") && !/,=1\+1/.test(csv));
+    check("Reports: email taken from registration only where linked", csv.split("\r\n")[0].includes("Email (from registration)"));
+    const [dl2] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download Academic results report" }).click()]);
+    const csv2 = fs.readFileSync(await dl2.path(), "utf8");
+    check("Reports: results CSV has percentages", csv2.includes("Aline Uwase") && csv2.includes(",100,") && csv2.includes(",50,"));
+    await page.screenshot({ path: path.join(outDir, "admin-reports.png"), fullPage: true });
+
+    check("Overview/Learning/Reports sent no database writes", state.writes.length === 0 && state.patches.length === 0, [...state.writes, ...state.patches.map((p) => "PATCH registrations")].join(", "));
+    check("Overview/Learning/Reports: no unmocked calls", state.unexpected.length === 0, state.unexpected.join(", "));
+    check("Overview/Learning/Reports: no page errors", errors.length === 0, errors.join("; "));
     await ctx.close();
   }
 
