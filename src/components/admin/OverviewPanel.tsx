@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Award, CalendarDays, ClipboardList, GraduationCap, MessageCircle, RefreshCw, Users, Wrench } from "lucide-react";
+import { Award, CalendarCheck, CalendarDays, ClipboardList, GraduationCap, MessageCircle, RefreshCw, School, Users, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { upcomingIntake } from "@/config/site";
+import { attendanceRate, isMissingTable, kigaliToday } from "@/lib/classes";
 
-type Tab = "admissions" | "students" | "learning" | "certificates" | "messages" | "reports";
+type Tab = "admissions" | "students" | "classes" | "attendance" | "learning" | "certificates" | "messages" | "reports";
 
 interface Activity {
   at: string;
@@ -17,6 +18,9 @@ interface Stats {
   pending: number | null;
   awaitingCertificates: number | null;
   resultsThisWeek: number | null;
+  activeClasses: number | null;
+  attendance30: number | null;
+  classesReady: boolean;
 }
 
 const KIND_STYLE: Record<Activity["kind"], string> = {
@@ -36,7 +40,7 @@ const formatWhen = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export default function OverviewPanel({ unread, onOpen }: { unread: number; onOpen: (tab: Tab) => void }) {
-  const [stats, setStats] = useState<Stats>({ students: null, pending: null, awaitingCertificates: null, resultsThisWeek: null });
+  const [stats, setStats] = useState<Stats>({ students: null, pending: null, awaitingCertificates: null, resultsThisWeek: null, activeClasses: null, attendance30: null, classesReady: true });
   const [activity, setActivity] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +50,7 @@ export default function OverviewPanel({ unread, onOpen }: { unread: number; onOp
     setLoading(true);
     setError(null);
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+    const monthAgo = kigaliToday(new Date(Date.now() - 30 * 864e5));
     const [profiles, admins, pending, unverified, weekResults, regs, results, messages, certs] = await Promise.all([
       supabase.from("profiles").select("id, full_name"),
       supabase.from("user_roles").select("user_id").eq("role", "admin"),
@@ -57,6 +62,12 @@ export default function OverviewPanel({ unread, onOpen }: { unread: number; onOp
       supabase.from("chat_messages").select("user_id, created_at, is_admin").eq("is_admin", false).order("created_at", { ascending: false }).limit(5),
       supabase.from("certificates").select("full_name, level, status, issued_at").order("issued_at", { ascending: false }).limit(5),
     ]);
+    // Classes/attendance are optional until their database update is applied.
+    const [activeClasses, recentAttendance] = await Promise.all([
+      supabase.from("classes").select("id", { count: "exact", head: true }).eq("status", "active"),
+      supabase.from("attendance").select("status").gte("session_date", monthAgo),
+    ]);
+    const classesReady = !isMissingTable(activeClasses.error) && !isMissingTable(recentAttendance.error);
     const firstError = [profiles, admins, pending, unverified, weekResults, regs, results, messages, certs].find((r) => r.error)?.error;
     if (firstError) setError(firstError.message);
 
@@ -67,6 +78,9 @@ export default function OverviewPanel({ unread, onOpen }: { unread: number; onOp
       pending: pending.count ?? null,
       awaitingCertificates: unverified.count ?? null,
       resultsThisWeek: weekResults.count ?? null,
+      activeClasses: classesReady ? activeClasses.count ?? null : null,
+      attendance30: classesReady && recentAttendance.data ? attendanceRate(recentAttendance.data.map((a) => a.status)) : null,
+      classesReady,
     });
 
     const items: Activity[] = [
@@ -93,6 +107,19 @@ export default function OverviewPanel({ unread, onOpen }: { unread: number; onOp
     { label: "Pending registrations", value: show(stats.pending), icon: ClipboardList, tab: "admissions", hint: "Waiting for your decision", highlight: !!stats.pending },
     { label: "Unread messages", value: String(unread), icon: MessageCircle, tab: "messages", hint: "Live chat", highlight: unread > 0 },
     { label: "Certificates to review", value: show(stats.awaitingCertificates), icon: Award, tab: "certificates", hint: "Older, not yet approved", highlight: !!stats.awaitingCertificates },
+    ...(stats.classesReady
+      ? [
+          { label: "Active classes", value: show(stats.activeClasses), icon: School, tab: "classes" as Tab, hint: "Groups running now" },
+          {
+            label: "Attendance (30 days)",
+            value: loading ? "…" : stats.attendance30 === null ? "—" : `${stats.attendance30}%`,
+            icon: CalendarCheck,
+            tab: "attendance" as Tab,
+            hint: stats.attendance30 === null ? "Nothing recorded yet" : "Present or late; excused left out",
+            highlight: stats.attendance30 !== null && stats.attendance30 < 75,
+          },
+        ]
+      : []),
     { label: "Quiz results this week", value: show(stats.resultsThisWeek), icon: GraduationCap, tab: "learning", hint: "Marked by the database" },
     { label: "Next intake", value: intake ?? "Not set", icon: CalendarDays, hint: intake ? "Shown on the homepage" : "Set it in site settings (code) for now" },
   ];
@@ -109,7 +136,7 @@ export default function OverviewPanel({ unread, onOpen }: { unread: number; onOp
         <p role="alert" className="text-sm text-destructive">Some figures could not be loaded: {error}</p>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+      <div className={`grid grid-cols-2 ${cards.length === 8 ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-3 sm:gap-4`}>
         {cards.map((c) => {
           const body = (
             <>
@@ -165,8 +192,12 @@ export default function OverviewPanel({ unread, onOpen }: { unread: number; onOp
             These need new database tables, which will be added only with your approval:
           </p>
           <ul className="text-sm text-foreground space-y-1.5 list-disc pl-5">
-            <li>Classes and schedules</li>
-            <li>Attendance</li>
+            {!stats.classesReady && (
+              <>
+                <li>Classes and schedules</li>
+                <li>Attendance</li>
+              </>
+            )}
             <li>Payments and balances</li>
             <li>Announcements</li>
             <li>Editable prices and intake date</li>

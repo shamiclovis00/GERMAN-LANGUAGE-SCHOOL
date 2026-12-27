@@ -46,12 +46,28 @@ const sampleCerts = () => [
   { id: "c1", user_id: "s2", full_name: "Eric Mugisha", level: "A2", status: "unverified", verification_code: "GLS-TEST-0001", issued_at: "2026-12-22T09:00:00Z", issued_by: null, revoked_at: null },
 ];
 
+// Dates relative to "today" in Kigali, as YYYY-MM-DD.
+const kigaliDay = (offset = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Kigali", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + offset * 864e5));
+const sampleClasses = () => [
+  { id: "c1", name: "A1 Morning", level: "A1", class_mode: "inperson", meeting_days: [1, 2, 3, 4, 5, 6, 7], start_time: "08:00:00", end_time: "10:00:00", starts_on: null, ends_on: null, location: "Classroom 1, Kabeza", notes: "private teacher note", status: "active", created_at: "2026-12-01T08:00:00Z" },
+  { id: "c2", name: "B1 Evening (old)", level: "B1", class_mode: "online", meeting_days: [2, 4], start_time: "18:00:00", end_time: "19:30:00", starts_on: null, ends_on: null, location: null, notes: null, status: "completed", created_at: "2026-11-01T08:00:00Z" },
+];
+const sampleEnrollments = () => [
+  { id: "e1", class_id: "c1", student_id: "s1", status: "active", enrolled_at: "2026-12-01T08:00:00Z", left_at: null },
+  { id: "e2", class_id: "c1", student_id: "s2", status: "active", enrolled_at: "2026-12-01T08:00:00Z", left_at: null },
+];
+const sampleAttendance = () => [1, 2, 3].flatMap((d) => [
+  { class_id: "c1", student_id: "s1", session_date: kigaliDay(-d), status: "present", note: null },
+  { class_id: "c1", student_id: "s2", session_date: kigaliDay(-d), status: d === 1 ? "late" : "absent", note: d === 2 ? "sick?" : null },
+]);
+
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
 
-async function newPage(browser, { viewport, loggedIn, admin, patchBlocked }) {
+async function newPage(browser, { viewport, loggedIn, admin, patchBlocked, classesMissing, userId }) {
   const ctx = await browser.newContext({ viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500 });
-  const state = { regs: sampleRegs(), patches: [], unexpected: [], writes: [] };
+  const state = { regs: sampleRegs(), patches: [], unexpected: [], writes: [], classWrites: [],
+    classes: sampleClasses(), class_enrollments: sampleEnrollments(), attendance: sampleAttendance() };
   const readOnly = { profiles: sampleProfiles(), assessments: sampleAssessments(), assessment_questions: sampleQuestions(), quiz_results: sampleResults(), certificates: sampleCerts() };
   // Catch-all: no request may reach the real Supabase project.
   await ctx.route(/supabase\.co/, async (route) => {
@@ -93,6 +109,54 @@ async function newPage(browser, { viewport, loggedIn, admin, patchBlocked }) {
         state.regs = state.regs.map((r) => (r.id === id ? { ...r, ...body } : r));
         return json(state.regs.filter((r) => r.id === id));
       }
+    }
+    // Phase 2 tables: classes, class_enrollments, attendance (+ my_classes RPC).
+    const ctable = url.pathname.split("/rest/v1/")[1];
+    const cors = { "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" };
+    if (["classes", "class_enrollments", "attendance", "rpc/my_classes"].includes(ctable)) {
+      if (classesMissing) return json({ code: "PGRST205", message: `Could not find the table 'public.${ctable}' in the schema cache` }, 404);
+      if (ctable === "rpc/my_classes") {
+        const me = userId || USER_ID;
+        const mine = state.class_enrollments.filter((e) => e.student_id === me && e.status === "active").map((e) => e.class_id);
+        return json(state.classes.filter((c) => mine.includes(c.id) && c.status !== "archived").map(({ notes, created_at, ...pub }) => pub));
+      }
+      const rows = state[ctable];
+      const m = req.method();
+      if (m === "HEAD") {
+        const st = (url.searchParams.get("status") || "").replace("eq.", "");
+        return route.fulfill({ status: 200, headers: { ...cors, "content-range": `*/${st ? rows.filter((r) => r.status === st).length : rows.length}` }, body: "" });
+      }
+      if (m === "GET") {
+        const sid = (url.searchParams.get("student_id") || "").replace("eq.", "");
+        return json(sid ? rows.filter((r) => r.student_id === sid) : rows);
+      }
+      const body = JSON.parse(req.postData() || "null");
+      state.classWrites.push({ table: ctable, method: m, body, query: url.search, prefer: req.headers()["prefer"] || "" });
+      if (!admin) return json({ code: "42501", message: "new row violates row-level security policy" }, 403);
+      if (m === "POST") {
+        const list = Array.isArray(body) ? body : [body];
+        const out = list.map((r, i) => {
+          if (ctable === "attendance") {
+            const k = (x) => `${x.class_id}|${x.student_id}|${x.session_date}`;
+            const at = rows.findIndex((x) => k(x) === k(r));
+            const row = { ...r };
+            if (at >= 0) rows[at] = row; else rows.push(row);
+            return row;
+          }
+          const row = { id: `new-${ctable}-${rows.length + i}`, status: "active", meeting_days: [], ...r };
+          rows.push(row);
+          return row;
+        });
+        return json(out, 201);
+      }
+      if (m === "PATCH") {
+        const id = (url.searchParams.get("id") || "").replace("eq.", "");
+        const hit = rows.filter((r) => r.id === id);
+        hit.forEach((r) => Object.assign(r, body));
+        return json(hit);
+      }
+      state.writes.push(`${m} ${ctable}`);
+      return json({ message: "denied" }, 403);
     }
     if (url.pathname.includes("/realtime/")) return route.abort();
     state.unexpected.push(`${req.method()} ${url.pathname}`);
@@ -194,7 +258,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     const { ctx, page, errors, state } = await newPage(browser, { viewport: mobile, loggedIn: true, admin: true });
     await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
     const tabsFit = await page.getByRole("tablist").evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }).catch(() => false);
-    check("Mobile: all 7 dashboard tabs fit on screen", tabsFit && (await page.getByRole("tab").count()) === 7);
+    check("Mobile: all 9 dashboard tabs fit on screen", tabsFit && (await page.getByRole("tab").count()) === 9);
     await page.screenshot({ path: path.join(outDir, "admin-mobile-overview.png"), fullPage: true });
     check("Mobile: overview has no sideways scroll", await noHorizontalOverflow(page));
     await openTab(page, "Admissions");
@@ -235,7 +299,9 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Overview: quiz results this week = 2", /Quiz results this week: 2\./.test(await label("Quiz results this week")), await label("Quiz results this week"));
     check("Overview: next intake shows 'Not set' (none configured)", await page.getByText("Not set", { exact: true }).isVisible());
     check("Overview: recent activity lists a registration", await page.getByText("Grace Ingabire registered for A2").isVisible());
-    check("Overview: 'Not set up yet' card lists payments and attendance", (await page.getByText("Payments and balances").isVisible()) && (await page.getByText("Attendance", { exact: true }).isVisible()));
+    check("Overview: 'Not set up yet' lists payments but no longer classes", (await page.getByText("Payments and balances").isVisible()) && (await page.getByText("Classes and schedules").count()) === 0);
+    check("Overview: active classes = 1", /Active classes: 1\./.test((await card("Active classes").getAttribute("aria-label")) || ""), (await card("Active classes").getAttribute("aria-label")) || "missing");
+    check("Overview: attendance (30 days) = 67%", /Attendance \(30 days\): 67%/.test((await card("Attendance \\(30 days\\)").getAttribute("aria-label")) || ""), (await card("Attendance \\(30 days\\)").getAttribute("aria-label")) || "missing");
     await page.screenshot({ path: path.join(outDir, "admin-overview.png"), fullPage: true });
     await card("Pending registrations").click();
     check("Overview card opens Admissions tab", (await page.getByRole("tab", { selected: true }).innerText()).trim() === "Admissions");
@@ -263,9 +329,156 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Reports: results CSV has percentages", csv2.includes("Aline Uwase") && csv2.includes(",100,") && csv2.includes(",50,"));
     await page.screenshot({ path: path.join(outDir, "admin-reports.png"), fullPage: true });
 
-    check("Overview/Learning/Reports sent no database writes", state.writes.length === 0 && state.patches.length === 0, [...state.writes, ...state.patches.map((p) => "PATCH registrations")].join(", "));
+    check("Overview/Learning/Reports sent no database writes", state.writes.length === 0 && state.patches.length === 0 && state.classWrites.length === 0, [...state.writes, ...state.patches.map((p) => "PATCH registrations")].join(", "));
     check("Overview/Learning/Reports: no unmocked calls", state.unexpected.length === 0, state.unexpected.join(", "));
     check("Overview/Learning/Reports: no page errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // G. Admin: Classes and Attendance
+  {
+    const { ctx, page, state, errors } = await newPage(browser, { viewport: desktop, loggedIn: true, admin: true });
+    await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    await openTab(page, "Classes");
+    await page.getByRole("article", { name: "Class A1 Morning" }).waitFor({ timeout: 10000 });
+    check("Classes: active filter shows only active classes", (await page.getByRole("article").count()) === 1);
+    check("Classes: card shows schedule, place and student count", await page.getByText("Every day · 08:00–10:00").isVisible() && await page.getByText("Classroom 1, Kabeza").isVisible() && await page.getByText("2 students").isVisible());
+    await page.getByRole("button", { name: /^completed/ }).click();
+    check("Classes: completed filter shows the old class", await page.getByRole("article", { name: "Class B1 Evening (old)" }).isVisible());
+    await page.getByRole("button", { name: /^active/ }).click();
+
+    // Validation: end before start
+    await page.getByRole("button", { name: "New class" }).first().click();
+    await page.getByLabel("Name").fill("A2 Weekend");
+    await page.getByLabel("Starts at").fill("10:00");
+    await page.getByLabel("Ends at").fill("09:00");
+    await page.getByRole("button", { name: "Create class" }).click();
+    check("Classes: end-before-start is refused before saving", await page.getByText("The end time must be after the start time.").first().isVisible() && state.classWrites.length === 0);
+    await page.getByLabel("Ends at").fill("12:00");
+    await page.getByRole("button", { name: "Saturday" }).click();
+    await page.getByRole("button", { name: "Sunday" }).click();
+    await page.getByLabel("Place or meeting link").fill("Kabeza");
+    await page.getByRole("combobox", { name: "Level" }).click();
+    await page.getByRole("option", { name: "A2", exact: true }).click();
+    await page.getByRole("button", { name: "Create class" }).click();
+    await page.getByText("Class created").first().waitFor({ timeout: 5000 }).catch(() => {});
+    const created = state.classWrites.find((w) => w.table === "classes" && w.method === "POST");
+    check("Classes: create sends the right fields", !!created && created.body.name === "A2 Weekend" && created.body.level === "A2" && JSON.stringify(created.body.meeting_days) === "[6,7]" && created.body.start_time === "10:00" && created.body.end_time === "12:00" && created.body.location === "Kabeza", JSON.stringify(created && created.body));
+    check("Classes: browser never sends who created it", !!created && !("created_by" in created.body) && !("created_at" in created.body));
+    const newCard = page.getByRole("article", { name: "Class A2 Weekend" });
+    check("Classes: new class appears with 'Weekends' schedule", await newCard.waitFor({ timeout: 5000 }).then(() => true, () => false) && await newCard.getByText("Weekends · 10:00–12:00").isVisible());
+
+    // Enrol Aline into the new class
+    await newCard.getByRole("button", { name: "Students" }).click();
+    await page.getByRole("combobox", { name: "Choose a student to add to A2 Weekend" }).click();
+    const opts = await page.getByRole("option").allInnerTexts();
+    check("Classes: student picker excludes the admin", opts.length === 2 && !opts.some((o) => o.includes("School Admin")), JSON.stringify(opts));
+    await page.getByRole("option", { name: /Aline Uwase/ }).click();
+    await newCard.getByRole("button", { name: "Add" }).click();
+    await page.getByText("Student added").first().waitFor({ timeout: 5000 }).catch(() => {});
+    const enrolW = state.classWrites.find((w) => w.table === "class_enrollments" && w.method === "POST");
+    check("Classes: enrol sends class and student only", !!enrolW && enrolW.body.student_id === "s1" && enrolW.body.class_id.startsWith("new-classes") && Object.keys(enrolW.body).length === 2, JSON.stringify(enrolW && enrolW.body));
+    check("Classes: level mismatch noted in the confirmation (A1 student, A2 class)", await page.getByText(/Aline Uwase → A2 Weekend\. Note: their official level is A1; this class is A2\./).first().waitFor({ timeout: 4000 }).then(() => true, () => false));
+    await page.screenshot({ path: path.join(outDir, "admin-classes.png"), fullPage: true });
+
+    // Mark Eric as left from A1 Morning
+    const a1 = page.getByRole("article", { name: "Class A1 Morning" });
+    await a1.getByRole("button", { name: "Students" }).click();
+    await a1.getByRole("button", { name: "Mark Eric Mugisha as left" }).click();
+    await page.getByText("Marked as left").first().waitFor({ timeout: 5000 }).catch(() => {});
+    const leftW = state.classWrites.find((w) => w.table === "class_enrollments" && w.method === "PATCH");
+    check("Classes: 'left' is an update, not a delete", !!leftW && leftW.body.status === "left" && leftW.query.includes("id=eq.e2") && !state.writes.some((w) => w.startsWith("DELETE")));
+    await a1.getByRole("button", { name: "Mark Aline Uwase as left" }).waitFor({ timeout: 3000 });
+    check("Classes: A1 Morning now has 1 student", await a1.getByText("1 student", { exact: true }).isVisible());
+
+    // Attendance
+    await openTab(page, "Attendance");
+    await page.getByRole("radiogroup", { name: "Attendance for Aline Uwase" }).waitFor({ timeout: 10000 });
+    const dateBox = page.getByLabel("Date");
+    check("Attendance: date defaults to today (Kigali) and cannot go past today", (await dateBox.inputValue()) === kigaliDay(0) && (await dateBox.getAttribute("max")) === kigaliDay(0));
+    check("Attendance: roster has only active students today", (await page.getByRole("radiogroup").count()) === 1);
+    check("Attendance: save disabled until something is marked", await page.getByRole("button", { name: /^Save attendance/ }).isDisabled());
+    await page.getByRole("radiogroup", { name: "Attendance for Aline Uwase" }).getByRole("radio", { name: "Late" }).click();
+    await page.getByLabel("Note for Aline Uwase").fill("bus delay");
+    await page.getByRole("button", { name: "Save attendance (1)" }).click();
+    await page.getByText("Attendance saved").first().waitFor({ timeout: 5000 }).catch(() => {});
+    const attW = state.classWrites.find((w) => w.table === "attendance" && w.method === "POST");
+    check("Attendance: saved as an upsert on (class, student, day)", !!attW && attW.query.includes("on_conflict=class_id%2Cstudent_id%2Csession_date") && /merge-duplicates/.test(attW.prefer), attW && attW.query + " | " + attW.prefer);
+    check("Attendance: row content correct, no 'recorded_by' from browser", !!attW && Array.isArray(attW.body) && attW.body.length === 1 && attW.body[0].status === "late" && attW.body[0].note === "bus delay" && attW.body[0].session_date === kigaliDay(0) && !("recorded_by" in attW.body[0]), JSON.stringify(attW && attW.body));
+    check("Attendance: success message", await page.getByText("Attendance saved").first().isVisible().catch(() => false));
+
+    // Past day still shows the student who has since left
+    await dateBox.fill(kigaliDay(-2));
+    await page.getByRole("radiogroup", { name: "Attendance for Eric Mugisha" }).waitFor({ timeout: 5000 });
+    check("Attendance: a past day still lists students who later left", (await page.getByRole("radiogroup").count()) === 2);
+    check("Attendance: saved marks are pre-filled", (await page.getByRole("radiogroup", { name: "Attendance for Eric Mugisha" }).getByRole("radio", { name: "Absent" }).getAttribute("aria-checked")) === "true");
+    check("Attendance: a student who left is not flagged for low attendance", (await page.getByText(/Below 75% attendance/).count()) === 0);
+    const histText = await page.getByRole("region", { name: /History: A1 Morning/ }).innerText().catch(async () => page.locator("section[aria-labelledby=att-history]").innerText());
+    check("Attendance: history shows rates (Aline 100%, Eric 33%)", /Aline Uwase\s+100%/.test(histText) && /Eric Mugisha \(left\)\s+33%/.test(histText), histText.slice(0, 200).replace(/\n/g, " "));
+    await page.screenshot({ path: path.join(outDir, "admin-attendance.png"), fullPage: true });
+
+    await openTab(page, "Reports");
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download Attendance report" }).click()]);
+    const csv = fs.readFileSync(await dl.path(), "utf8");
+    check("Reports: attendance CSV has class, student, status and rate", csv.includes("A1 Morning (A1)") && csv.includes("Eric Mugisha") && csv.includes("Absent") && /Eric Mugisha,Absent,sick\?,33/.test(csv), csv.split("\r\n").slice(0, 3).join(" / "));
+
+    check("Classes/Attendance: no deletes, no unmocked calls", !state.writes.some((w) => w.startsWith("DELETE")) && state.unexpected.length === 0, [...state.writes, ...state.unexpected].join(", "));
+    check("Classes/Attendance: no page errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // G2. Attendance on a phone
+  {
+    const { ctx, page, errors } = await newPage(browser, { viewport: mobile, loggedIn: true, admin: true });
+    await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    await openTab(page, "Attendance");
+    await page.getByRole("radiogroup", { name: "Attendance for Aline Uwase" }).waitFor({ timeout: 10000 });
+    check("Mobile: 9 dashboard tabs fit on screen", (await page.getByRole("tab").count()) === 9 && await page.getByRole("tablist").evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }));
+    check("Mobile attendance: no sideways page scroll", await noHorizontalOverflow(page));
+    check("Attendance: low-attendance warning names an enrolled student (Eric 33%)", await page.getByText(/Below 75% attendance: Eric Mugisha \(33%\)/).isVisible());
+    const btn = await page.getByRole("radiogroup", { name: "Attendance for Aline Uwase" }).getByRole("radio", { name: "Excused" }).boundingBox();
+    check("Mobile attendance: status buttons on screen and tappable (≥32px)", !!btn && btn.x + btn.width <= 390 && btn.height >= 32, JSON.stringify(btn));
+    await page.screenshot({ path: path.join(outDir, "admin-mobile-attendance.png"), fullPage: true });
+    await openTab(page, "Classes");
+    await page.getByRole("article", { name: "Class A1 Morning" }).waitFor({ timeout: 10000 });
+    check("Mobile classes: no sideways page scroll", await noHorizontalOverflow(page));
+    check("Mobile classes/attendance: no page errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // H. Before the database update: friendly 'not set up' notice, nothing breaks
+  {
+    const { ctx, page, errors, state } = await newPage(browser, { viewport: desktop, loggedIn: true, admin: true, classesMissing: true });
+    await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /^Students: / }).waitFor({ timeout: 10000 });
+    await page.waitForFunction(() => !document.body.innerText.includes("…"), null, { timeout: 10000 }).catch(() => {});
+    check("Not set up: overview still loads, without class cards", (await page.getByRole("button", { name: /^Active classes:/ }).count()) === 0 && /Students: 2\./.test((await page.getByRole("button", { name: /^Students: / }).getAttribute("aria-label")) || ""));
+    check("Not set up: overview lists classes and attendance as not set up", await page.getByText("Classes and schedules").isVisible() && await page.getByRole("listitem").filter({ hasText: /^Attendance$/ }).isVisible());
+    await openTab(page, "Classes");
+    check("Not set up: Classes tab shows the notice", await page.getByText("Classes is not set up yet").waitFor({ timeout: 8000 }).then(() => true, () => false));
+    await openTab(page, "Attendance");
+    check("Not set up: Attendance tab shows the notice", await page.getByText("Attendance is not set up yet").waitFor({ timeout: 8000 }).then(() => true, () => false));
+    check("Not set up: no writes attempted, no page errors", state.classWrites.length === 0 && errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // I. Student dashboard: My classes (schedule only) and own attendance
+  {
+    const { ctx, page, errors, state } = await newPage(browser, { viewport: mobile, loggedIn: true, admin: false });
+    // The mock session is USER_ID; make the student view use s2's enrolment and marks.
+    state.class_enrollments.forEach((e) => { if (e.student_id === "s2") e.student_id = USER_ID; });
+    state.attendance.forEach((a) => { if (a.student_id === "s2") a.student_id = USER_ID; });
+    await page.goto(`${BASE}/dashboard`, { waitUntil: "domcontentloaded" });
+    const section = page.getByRole("region", { name: "My classes" });
+    const shown = await page.getByRole("heading", { name: "My classes" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+    check("Student: 'My classes' shows their class", shown && await page.getByText("A1 Morning").isVisible());
+    check("Student: schedule and place shown", await page.getByText("Every day · 08:00–10:00").isVisible() && await page.getByText("Classroom 1, Kabeza").isVisible());
+    check("Student: never sees the teacher's notes", (await page.getByText("private teacher note").count()) === 0);
+    check("Student: own attendance rate (33%) shown", await page.getByText("33%").isVisible());
+    check("Student: recent marks listed", (await page.getByRole("list", { name: "Recent attendance" }).getByRole("listitem").count()) === 3);
+    await page.screenshot({ path: path.join(outDir, "student-my-classes.png"), fullPage: true });
+    check("Student: dashboard sends no class/attendance writes", state.classWrites.length === 0);
+    check("Student: no page errors", errors.length === 0, errors.join("; "));
     await ctx.close();
   }
 

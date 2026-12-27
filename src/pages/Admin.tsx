@@ -11,6 +11,8 @@ import ChatPanel from "@/components/admin/ChatPanel";
 import OverviewPanel from "@/components/admin/OverviewPanel";
 import LearningPanel from "@/components/admin/LearningPanel";
 import ReportsPanel from "@/components/admin/ReportsPanel";
+import ClassesPanel from "@/components/admin/ClassesPanel";
+import AttendancePanel from "@/components/admin/AttendancePanel";
 
 export default function AdminDashboard() {
   const { user, loading: authLoading } = useAuth();
@@ -18,6 +20,8 @@ export default function AdminDashboard() {
   const [unread, setUnread] = useState(0);
   const [certReload, setCertReload] = useState(0);
   const [tab, setTab] = useState("overview");
+  const [overviewKey, setOverviewKey] = useState(0);
+  const refreshOverview = () => setOverviewKey((n) => n + 1);
 
   if (authLoading || (user && isAdmin === null)) {
     return <div className="pt-16 min-h-screen flex items-center justify-center text-muted-foreground">Checking access…</div>;
@@ -49,10 +53,12 @@ export default function AdminDashboard() {
       <section className="pt-8 pb-32 md:pb-10">
         <div className="container mx-auto px-4">
           <Tabs value={tab} onValueChange={setTab}>
-            <TabsList className="mb-6 w-full sm:w-auto h-auto grid grid-cols-2 sm:grid-cols-4 lg:inline-flex">
+            <TabsList className="mb-6 w-full sm:w-auto h-auto grid grid-cols-3 sm:grid-cols-5 lg:inline-flex">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="admissions">Admissions</TabsTrigger>
               <TabsTrigger value="students">Students</TabsTrigger>
+              <TabsTrigger value="classes">Classes</TabsTrigger>
+              <TabsTrigger value="attendance">Attendance</TabsTrigger>
               <TabsTrigger value="learning">Learning</TabsTrigger>
               <TabsTrigger value="certificates">Certificates</TabsTrigger>
               <TabsTrigger value="messages">
@@ -62,13 +68,19 @@ export default function AdminDashboard() {
               <TabsTrigger value="reports">Reports</TabsTrigger>
             </TabsList>
             <TabsContent value="overview">
-              <OverviewPanel unread={unread} onOpen={setTab} />
+              <OverviewPanel key={overviewKey} unread={unread} onOpen={setTab} />
             </TabsContent>
             <TabsContent value="admissions">
               <RegistrationsPanel />
             </TabsContent>
             <TabsContent value="students">
               <StudentsPanel onCertificateIssued={() => setCertReload((n) => n + 1)} />
+            </TabsContent>
+            <TabsContent value="classes">
+              <ClassesPanel onChanged={refreshOverview} />
+            </TabsContent>
+            <TabsContent value="attendance">
+              <AttendancePanel onChanged={refreshOverview} />
             </TabsContent>
             <TabsContent value="learning">
               <LearningPanel />
