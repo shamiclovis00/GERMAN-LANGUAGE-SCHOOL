@@ -52,6 +52,39 @@ Choose at least one, and confirm it finished before continuing:
 * **Minimum fallback:** Table Editor → export each table (`registrations`, `profiles`, `quiz_results`,
   `certificates`, `chat_messages`, `user_roles`) as CSV.
 
+### 3a. Backups when the database is managed through Lovable Cloud
+
+The production database (`pfebumlfjqadipsgeupq`) is hosted by Lovable Cloud. There is no Supabase dashboard
+login or database password, so `pg_dump` and dashboard restore points are not available. Use, in order:
+
+1. **Lovable → Cloud → Database:** for each table (`registrations`, `profiles`, `quiz_results`,
+   `certificates`, `chat_messages`, `user_roles`) open it and export/download all rows as CSV.
+   Open each file and check that its row count matches review query 9. (The table list shows estimated counts,
+   which can read 0 when rows exist.)
+2. **Lovable → Cloud → Users:** note how many accounts exist and who the admins are. Auth accounts are not part
+   of the table export and are not changed by the migrations.
+3. If Lovable offers a backup or restore point under Database → Manage, take one and note its time as well.
+4. Store the files privately, off the repository; they contain student names, emails and phone numbers.
+
+**Recovery:** for a policy or function problem, run the undo scripts (newest first) in the Lovable SQL editor.
+They keep every row. For damaged data, re-insert the affected rows from the CSV export (keeping the original
+`id` values), or ask Lovable support to restore from their backup.
+
+### 3b. The old Lovable site shares this database
+
+`https://germanlanguageschool1.lovable.app` serves the original Lovable build against the same database. After
+the migrations:
+
+* its registration form keeps working (it inserts pending registrations, which stay allowed);
+* its quizzes stop saving (migration 3 removes direct inserts into `quiz_results`), but it still shows
+  "Quiz saved!" because it does not check for the error;
+* its placement test can no longer change a student's level (migration 2 makes `level` teacher-controlled);
+* it still advertises Musanze and the old copy.
+
+Plan: change the auth Site URL to the official domain first (section 2), then unpublish the Lovable site
+(Lovable → Publish → Unpublish) once the official site has passed the production checks. Unpublishing does not
+touch the database.
+
 ## 4. Database migrations
 
 Pending migrations, **in this order** (each file is idempotent: re-running it is safe):
