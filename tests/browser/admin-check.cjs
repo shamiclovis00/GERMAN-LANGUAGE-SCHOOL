@@ -153,7 +153,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Mobile: changing status works", mOk);
     await page.screenshot({ path: path.join(outDir, "admin-mobile-after.png"), fullPage: true });
     check("Mobile: no unmocked Supabase calls", state.unexpected.length === 0, state.unexpected.join(", "));
-    await page.locator("nav button.md\\:hidden").click();
+    await page.getByRole("button", { name: /Open menu/ }).click();
     await page.waitForTimeout(600);
     const adminBtn = await page.getByRole("link", { name: "Admin", exact: true }).first().waitFor({ timeout: 3000 }).then(() => true, () => false);
     check("Mobile menu shows Admin button", adminBtn);

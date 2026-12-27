@@ -27,12 +27,12 @@ const Navbar = () => {
       <div className="container mx-auto px-4 flex items-center justify-between h-16">
         <Link to="/" className="flex items-center gap-2">
           <img src={logo} alt="German Language School logo" className="w-10 h-10 rounded-lg object-cover" />
-          <div className="font-display font-bold text-sm md:text-base text-foreground leading-tight">
+          <div className="font-display font-bold text-sm md:text-base text-foreground leading-tight whitespace-nowrap">
             German Language School
           </div>
         </Link>
 
-        <div className="hidden md:flex items-center gap-1">
+        <div className="hidden lg:flex items-center gap-1">
           {links.map((link) => (
             <Link
               key={link.to}
@@ -48,7 +48,7 @@ const Navbar = () => {
           ))}
         </div>
 
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden lg:flex items-center gap-3">
           {user ? (
             <>
               {isAdmin && (
@@ -78,7 +78,7 @@ const Navbar = () => {
           )}
         </div>
 
-        <button className="md:hidden p-2 text-foreground" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>
+        <button className="lg:hidden p-2 text-foreground" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>
           {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
       </div>
@@ -89,7 +89,7 @@ const Navbar = () => {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="md:hidden bg-card border-b border-border overflow-hidden"
+            className="lg:hidden bg-card border-b border-border overflow-hidden"
           >
             <div className="p-4 flex flex-col gap-2">
               {links.map((link) => (

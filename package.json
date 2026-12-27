@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:db": "node supabase/tests/security-test.cjs && node supabase/tests/rollback-test.cjs",
-    "test:browser": "node tests/browser/admin-check.cjs . test-results && node tests/browser/features-check.cjs . test-results && node tests/browser/responsive-audit.cjs . test-results && node tests/browser/hero-check.cjs . test-results",
+    "test:browser": "node tests/browser/admin-check.cjs . test-results && node tests/browser/features-check.cjs . test-results && node tests/browser/responsive-audit.cjs . test-results && node tests/browser/hero-check.cjs . test-results && node tests/browser/nav-check.cjs . test-results",
     "seed:assessments": "node scripts/build-assessment-seed.cjs"
   },
   "dependencies": {
