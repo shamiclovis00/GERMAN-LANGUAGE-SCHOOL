@@ -21,6 +21,10 @@ const Register = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.level || !form.time || !form.mode) {
+      toast({ title: "Please complete the form", description: "Choose a level, a preferred schedule and a class mode.", variant: "destructive" });
+      return;
+    }
     setLoading(true);
     const { error } = await supabase.from("registrations").insert({
       user_id: user?.id || null,

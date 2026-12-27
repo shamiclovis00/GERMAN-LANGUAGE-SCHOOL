@@ -368,6 +368,21 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
     await ctx.close();
   }
 
+  // ── Registration form refuses incomplete submissions ──
+  {
+    const db = freshDb();
+    const { ctx, page, errors } = await open(browser, { viewport: mobile, who: null, db });
+    await page.goto(`${BASE}/register`, { waitUntil: "domcontentloaded" });
+    await page.getByPlaceholder(/Full Name/i).fill("Test Visitor");
+    await page.getByPlaceholder(/Phone/i).fill("+250788000009");
+    await page.getByPlaceholder(/Email/i).fill("visitor@test");
+    await page.getByRole("button", { name: /Submit Registration/ }).click();
+    await page.waitForTimeout(800);
+    check("Registration without level/schedule/mode is not saved", !db.calls.some((c) => c.p.endsWith("/registrations") && c.method === "POST"));
+    check("Registration form: no JS errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
   // ── Password reset ──
   {
     const db = freshDb();
