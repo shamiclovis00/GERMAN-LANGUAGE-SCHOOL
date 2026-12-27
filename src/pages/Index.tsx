@@ -20,12 +20,6 @@ const courses = [
   { level: "B2", title: "Upper Intermediate", desc: "Fluent discussions, complex texts, exam preparation", price: "150,000 RWF", color: "bg-red-500" },
 ];
 
-const testimonials = [
-  { name: "Jean Pierre M.", text: "GLS helped me pass my B1 exam and get accepted to study in Germany. Best decision ever!", rating: 5 },
-  { name: "Claudine U.", text: "The teachers are so patient and the schedule is flexible. I attend weekend classes and I'm loving it!", rating: 5 },
-  { name: "Patrick N.", text: "I started from zero German and now I can hold conversations after just 3 months at A2 level.", rating: 5 },
-];
-
 const Index = () => {
   const intake = upcomingIntake();
   return (
@@ -242,36 +236,6 @@ const Index = () => {
                   ))}
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonials */}
-      <section className="py-24 bg-muted">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">Student Success Stories</h2>
-          </div>
-          <div className="grid md:grid-cols-3 gap-8">
-            {testimonials.map((t, i) => (
-              <motion.div
-                key={t.name}
-                initial="hidden"
-                whileInView="visible"
-                viewport={{ once: true }}
-                variants={fadeUp}
-                custom={i}
-                className="bg-card rounded-xl p-8 shadow-card"
-              >
-                <div className="flex gap-1 mb-4">
-                  {Array.from({ length: t.rating }).map((_, j) => (
-                    <Star key={j} className="w-4 h-4 fill-secondary text-secondary" />
-                  ))}
-                </div>
-                <p className="text-foreground mb-6 leading-relaxed italic">"{t.text}"</p>
-                <p className="font-semibold text-primary text-sm">{t.name}</p>
-              </motion.div>
             ))}
           </div>
         </div>
