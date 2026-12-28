@@ -116,8 +116,9 @@ const Register = () => {
                       ))}
                     </SelectContent>
                   </Select>
-                  {chosen && (chosen.public_note || chosen.registration_closes_on) && (
+                  {chosen && (
                     <p className="text-xs text-muted-foreground mt-1">
+                      {`Classes run ${formatIntakeDate(chosen.starts_on)}${chosen.ends_on ? ` – ${formatIntakeDate(chosen.ends_on)}` : ""}. `}
                       {chosen.registration_closes_on ? `Register by ${formatIntakeDate(chosen.registration_closes_on)}. ` : ""}
                       {chosen.public_note ?? ""}
                     </p>

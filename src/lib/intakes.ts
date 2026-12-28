@@ -7,6 +7,8 @@ export interface PublicIntake {
   name: string;
   starts_on: string;
   registration_closes_on: string | null;
+  /** When the course ends (optional; missing before the end-date update). */
+  ends_on?: string | null;
   levels: string[];
   class_modes: string[];
   fee_inperson: number | null;
@@ -31,7 +33,7 @@ export function intakeFees(i: PublicIntake): [string, number][] {
     ["online", i.fee_online],
     ["hybrid", i.fee_hybrid],
   ];
-  return all.filter(([m, f]) => f !== null && (i.class_modes.length === 0 || i.class_modes.includes(m))) as [string, number][];
+  return all.filter(([m, f]) => f != null && (i.class_modes.length === 0 || i.class_modes.includes(m))) as [string, number][];
 }
 
 // One request per page load, shared by every component that needs it.

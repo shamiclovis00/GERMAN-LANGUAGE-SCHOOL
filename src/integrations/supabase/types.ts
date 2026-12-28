@@ -230,6 +230,7 @@ export type Database = {
           notes: string | null
           public_note: string | null
           registration_closes_on: string | null
+          ends_on: string | null
           starts_on: string
           status: string
           updated_at: string
@@ -248,6 +249,7 @@ export type Database = {
           notes?: string | null
           public_note?: string | null
           registration_closes_on?: string | null
+          ends_on?: string | null
           starts_on: string
           status?: string
           updated_at?: string
@@ -265,6 +267,7 @@ export type Database = {
           notes?: string | null
           public_note?: string | null
           registration_closes_on?: string | null
+          ends_on?: string | null
           starts_on?: string
           status?: string
           updated_at?: string
@@ -433,7 +436,7 @@ export type Database = {
       }
       open_intakes: {
         Args: Record<PropertyKey, never>
-        Returns: { id: string; name: string; starts_on: string; registration_closes_on: string | null; levels: string[]; class_modes: string[]; fee_inperson: number | null; fee_online: number | null; fee_hybrid: number | null; public_note: string | null }[]
+        Returns: { id: string; name: string; starts_on: string; registration_closes_on: string | null; levels: string[]; class_modes: string[]; fee_inperson: number | null; fee_online: number | null; fee_hybrid: number | null; public_note: string | null; ends_on: string | null }[]
       }
       mark_conversation_read: {
         Args: { _student: string }
