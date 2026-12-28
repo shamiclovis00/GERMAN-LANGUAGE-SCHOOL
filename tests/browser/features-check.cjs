@@ -108,7 +108,7 @@ async function open(browser, { viewport, who, db }) {
       return json([{ score, total: n, correct: key, recommended_level: rec, qualifies_for: nxt }]);
     }
     // Phase 2 tables not created in this scenario (as before the database update): PostgREST says so.
-    if (/\/rest\/v1\/(classes|class_enrollments|attendance|rpc\/my_classes)$/.test(p)) return json({ code: "PGRST205", message: "Could not find the table in the schema cache" }, 404);
+    if (/\/rest\/v1\/(classes|class_enrollments|attendance|intakes|rpc\/my_classes|rpc\/open_intakes)$/.test(p)) return json({ code: "PGRST205", message: "Could not find the table in the schema cache" }, 404);
     // Count-only requests (Overview cards): answer with a count header like PostgREST, never data.
     if (method === "HEAD" && p.includes("/rest/v1/")) return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-expose-headers": "content-range", "content-range": "*/0" }, body: "" });
     if (p.endsWith("/user_roles")) {

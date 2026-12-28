@@ -13,6 +13,7 @@ import LearningPanel from "@/components/admin/LearningPanel";
 import ReportsPanel from "@/components/admin/ReportsPanel";
 import ClassesPanel from "@/components/admin/ClassesPanel";
 import AttendancePanel from "@/components/admin/AttendancePanel";
+import IntakesPanel from "@/components/admin/IntakesPanel";
 
 export default function AdminDashboard() {
   const { user, loading: authLoading } = useAuth();
@@ -56,6 +57,7 @@ export default function AdminDashboard() {
             <TabsList className="mb-6 w-full sm:w-auto h-auto grid grid-cols-3 sm:grid-cols-5 lg:inline-flex">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="admissions">Admissions</TabsTrigger>
+              <TabsTrigger value="intakes">Intakes</TabsTrigger>
               <TabsTrigger value="students">Students</TabsTrigger>
               <TabsTrigger value="classes">Classes</TabsTrigger>
               <TabsTrigger value="attendance">Attendance</TabsTrigger>
@@ -72,6 +74,9 @@ export default function AdminDashboard() {
             </TabsContent>
             <TabsContent value="admissions">
               <RegistrationsPanel />
+            </TabsContent>
+            <TabsContent value="intakes">
+              <IntakesPanel onChanged={refreshOverview} />
             </TabsContent>
             <TabsContent value="students">
               <StudentsPanel onCertificateIssued={() => setCertReload((n) => n + 1)} />

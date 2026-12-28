@@ -61,13 +61,20 @@ const sampleAttendance = () => [1, 2, 3].flatMap((d) => [
   { class_id: "c1", student_id: "s2", session_date: kigaliDay(-d), status: d === 1 ? "late" : "absent", note: d === 2 ? "sick?" : null },
 ]);
 
+const sampleIntakes = () => [
+  { id: "i1", name: "January 2027 intake", starts_on: kigaliDay(15), registration_closes_on: kigaliDay(10), levels: ["A1", "A2"], class_modes: ["inperson", "online"], fee_inperson: 130000, fee_online: 60000, fee_hybrid: null, status: "open", public_note: "Classes start Monday at 8:00", notes: "private: room booking" },
+  { id: "i2", name: "March 2027 (draft)", starts_on: kigaliDay(80), registration_closes_on: null, levels: [], class_modes: [], fee_inperson: null, fee_online: null, fee_hybrid: null, status: "draft", public_note: null, notes: null },
+];
+
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
 
-async function newPage(browser, { viewport, loggedIn, admin, patchBlocked, classesMissing, userId }) {
+async function newPage(browser, { viewport, loggedIn, admin, patchBlocked, classesMissing, intakesMissing, userId }) {
   const ctx = await browser.newContext({ viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500 });
   const state = { regs: sampleRegs(), patches: [], unexpected: [], writes: [], classWrites: [],
-    classes: sampleClasses(), class_enrollments: sampleEnrollments(), attendance: sampleAttendance() };
+    classes: sampleClasses(), class_enrollments: sampleEnrollments(), attendance: sampleAttendance(),
+    intakes: sampleIntakes(), intakeWrites: [], regInserts: [] };
+  state.regs[0].intake_id = "i1";
   const readOnly = { profiles: sampleProfiles(), assessments: sampleAssessments(), assessment_questions: sampleQuestions(), quiz_results: sampleResults(), certificates: sampleCerts() };
   // Catch-all: no request may reach the real Supabase project.
   await ctx.route(/supabase\.co/, async (route) => {
@@ -95,7 +102,11 @@ async function newPage(browser, { viewport, loggedIn, admin, patchBlocked, class
     if (url.pathname.endsWith("/rest/v1/chat_messages") && req.method() === "GET") return json([]).then(() => {});
     if (url.pathname.endsWith("/rest/v1/profiles") && req.method() === "GET") return json(readOnly.profiles).then(() => {});
     if (url.pathname.endsWith("/rest/v1/registrations")) {
-      if (req.method() === "GET") return json(state.regs);
+      if (req.method() === "GET") {
+        if (intakesMissing && (url.searchParams.get("select") || "").includes("intake_id")) return json({ code: "42703", message: "column registrations.intake_id does not exist" }, 400);
+        return json(state.regs);
+      }
+      if (req.method() === "POST") { const body = JSON.parse(req.postData() || "null"); state.regInserts.push(body); return route.fulfill({ status: 201, headers: { "access-control-allow-origin": "*" }, body: "" }); }
       if (req.method() === "HEAD") {
         const st = (url.searchParams.get("status") || "").replace("eq.", "");
         const n = st ? state.regs.filter((r) => r.status === st).length : state.regs.length;
@@ -109,6 +120,24 @@ async function newPage(browser, { viewport, loggedIn, admin, patchBlocked, class
         state.regs = state.regs.map((r) => (r.id === id ? { ...r, ...body } : r));
         return json(state.regs.filter((r) => r.id === id));
       }
+    }
+    // Intakes table + open_intakes RPC.
+    const itable = url.pathname.split("/rest/v1/")[1];
+    if (itable === "intakes" || itable === "rpc/open_intakes") {
+      if (intakesMissing) return json({ code: itable === "intakes" ? "PGRST205" : "PGRST202", message: "Could not find the table/function in the schema cache" }, 404);
+      if (itable === "rpc/open_intakes") {
+        const t = kigaliDay(0);
+        return json(state.intakes.filter((i) => i.status === "open" && i.starts_on >= t && (!i.registration_closes_on || i.registration_closes_on >= t))
+          .sort((a, b) => a.starts_on.localeCompare(b.starts_on)).map(({ notes, status, ...pub }) => pub));
+      }
+      const m = req.method();
+      if (m === "GET") return json(admin ? state.intakes : []);
+      const body = JSON.parse(req.postData() || "null");
+      state.intakeWrites.push({ method: m, body, query: url.search });
+      if (!admin) return json({ code: "42501", message: "row-level security" }, 403);
+      if (m === "POST") { const row = { id: `i-new-${state.intakes.length}`, ...body }; state.intakes.push(row); return json([row], 201); }
+      if (m === "PATCH") { const id = (url.searchParams.get("id") || "").replace("eq.", ""); const hit = state.intakes.filter((r) => r.id === id); hit.forEach((r) => Object.assign(r, body)); return json(hit); }
+      state.writes.push(`${m} intakes`); return json({ message: "denied" }, 403);
     }
     // Phase 2 tables: classes, class_enrollments, attendance (+ my_classes RPC).
     const ctable = url.pathname.split("/rest/v1/")[1];
@@ -258,7 +287,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     const { ctx, page, errors, state } = await newPage(browser, { viewport: mobile, loggedIn: true, admin: true });
     await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
     const tabsFit = await page.getByRole("tablist").evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }).catch(() => false);
-    check("Mobile: all 9 dashboard tabs fit on screen", tabsFit && (await page.getByRole("tab").count()) === 9);
+    check("Mobile: all 10 dashboard tabs fit on screen", tabsFit && (await page.getByRole("tab").count()) === 10);
     await page.screenshot({ path: path.join(outDir, "admin-mobile-overview.png"), fullPage: true });
     check("Mobile: overview has no sideways scroll", await noHorizontalOverflow(page));
     await openTab(page, "Admissions");
@@ -297,7 +326,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Overview: pending registrations = 1", /Pending registrations: 1\./.test(await label("Pending registrations")), await label("Pending registrations"));
     check("Overview: certificates to review = 1", /Certificates to review: 1\./.test(await label("Certificates to review")), await label("Certificates to review"));
     check("Overview: quiz results this week = 2", /Quiz results this week: 2\./.test(await label("Quiz results this week")), await label("Quiz results this week"));
-    check("Overview: next intake shows 'Not set' (none configured)", await page.getByText("Not set", { exact: true }).isVisible());
+    check("Overview: next intake shows the admin's open intake", /January 2027 intake/.test((await card("Next intake").getAttribute("aria-label")) || ""));
     check("Overview: recent activity lists a registration", await page.getByText("Grace Ingabire registered for A2").isVisible());
     check("Overview: 'Not set up yet' lists payments but no longer classes", (await page.getByText("Payments and balances").isVisible()) && (await page.getByText("Classes and schedules").count()) === 0);
     check("Overview: active classes = 1", /Active classes: 1\./.test((await card("Active classes").getAttribute("aria-label")) || ""), (await card("Active classes").getAttribute("aria-label")) || "missing");
@@ -433,7 +462,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
     await openTab(page, "Attendance");
     await page.getByRole("radiogroup", { name: "Attendance for Aline Uwase" }).waitFor({ timeout: 10000 });
-    check("Mobile: 9 dashboard tabs fit on screen", (await page.getByRole("tab").count()) === 9 && await page.getByRole("tablist").evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }));
+    check("Mobile: 10 dashboard tabs fit on screen", (await page.getByRole("tab").count()) === 10 && await page.getByRole("tablist").evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }));
     check("Mobile attendance: no sideways page scroll", await noHorizontalOverflow(page));
     check("Attendance: low-attendance warning names an enrolled student (Eric 33%)", await page.getByText(/Below 75% attendance: Eric Mugisha \(33%\)/).isVisible());
     const btn = await page.getByRole("radiogroup", { name: "Attendance for Aline Uwase" }).getByRole("radio", { name: "Excused" }).boundingBox();
@@ -479,6 +508,157 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     await page.screenshot({ path: path.join(outDir, "student-my-classes.png"), fullPage: true });
     check("Student: dashboard sends no class/attendance writes", state.classWrites.length === 0);
     check("Student: no page errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // J. Admin: Intakes and fees
+  {
+    const { ctx, page, state, errors } = await newPage(browser, { viewport: desktop, loggedIn: true, admin: true });
+    await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    const nextCard = page.getByRole("button", { name: /^Next intake: / });
+    await nextCard.waitFor({ timeout: 10000 });
+    await page.waitForFunction(() => !document.body.innerText.includes("…"), null, { timeout: 10000 }).catch(() => {});
+    check("Overview: next intake comes from the open intake", /Next intake: January 2027 intake · /.test((await nextCard.getAttribute("aria-label")) || ""), (await nextCard.getAttribute("aria-label")) || "");
+    check("Overview: 'intakes' no longer listed as not set up", (await page.getByText("Intakes, fees and dates").count()) === 0);
+    await nextCard.click();
+    check("Overview card opens the Intakes tab", (await page.getByRole("tab", { selected: true }).innerText()).trim() === "Intakes");
+    const jan = page.getByRole("article", { name: "Intake January 2027 intake" });
+    await jan.waitFor({ timeout: 10000 });
+    check("Intakes: open intake marked 'On website' with fees", await jan.getByText("On website").isVisible() && await jan.getByText("Fees: In-person 130,000 RWF · Online 60,000 RWF").isVisible());
+    check("Intakes: banner text names the live intake", await page.getByText("On the website now: January 2027 intake.").isVisible());
+    check("Intakes: draft shown as draft, fees not set", await page.getByRole("article", { name: "Intake March 2027 (draft)" }).getByText("not set").isVisible());
+    check("Intakes: registrations linked to intake counted", await jan.getByRole("button", { name: /1 registration \(1 pending\)/ }).isVisible());
+    check("Intakes: admin sees private notes", await jan.getByText("Private: private: room booking").isVisible());
+
+    await page.getByRole("button", { name: "New intake" }).first().click();
+    await page.getByLabel("Name").fill("April 2027 intake");
+    await page.getByLabel("Start date").fill(kigaliDay(100));
+    await page.getByLabel("Register by (optional)").fill(kigaliDay(90));
+    await page.getByRole("button", { name: "Online", exact: true }).click();
+    await page.getByLabel("Online fee in RWF").fill("6O,000");
+    await page.getByRole("button", { name: "Create intake" }).click();
+    check("Intakes: a non-number fee is refused before saving", await page.getByText("The online fee must be a whole number of francs.").first().isVisible() && state.intakeWrites.length === 0);
+    await page.getByLabel("Online fee in RWF").fill("65,000");
+    await page.getByRole("button", { name: "B1", exact: true }).click();
+    await page.getByRole("button", { name: "Create intake" }).click();
+    await page.getByText("Intake created").first().waitFor({ timeout: 5000 }).catch(() => {});
+    const ins = state.intakeWrites.find((w) => w.method === "POST");
+    check("Intakes: create sends fee as a number, levels, types, draft", !!ins && ins.body.fee_online === 65000 && ins.body.fee_inperson === null && JSON.stringify(ins.body.class_modes) === '["online"]' && JSON.stringify(ins.body.levels) === '["B1"]' && ins.body.status === "draft" && ins.body.starts_on === kigaliDay(100), JSON.stringify(ins && ins.body));
+    check("Intakes: browser never sends who created it", !!ins && !("created_by" in ins.body));
+
+    await jan.getByRole("button", { name: "Edit January 2027 intake" }).click();
+    await page.getByLabel("In-person fee in RWF").fill("135000");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByText("Intake updated").first().waitFor({ timeout: 5000 }).catch(() => {});
+    const upd = state.intakeWrites.find((w) => w.method === "PATCH");
+    check("Intakes: admin edits the fee (update, not new row)", !!upd && upd.body.fee_inperson === 135000 && upd.query.includes("id=eq.i1"), JSON.stringify(upd && upd.body));
+    check("Intakes: edited fee shown", await jan.getByText("Fees: In-person 135,000 RWF · Online 60,000 RWF").waitFor({ timeout: 4000 }).then(() => true, () => false));
+    await page.screenshot({ path: path.join(outDir, "admin-intakes.png"), fullPage: true });
+
+    await page.getByRole("combobox", { name: "Change status for January 2027 intake" }).click();
+    await page.getByRole("option", { name: "Closed" }).click();
+    await page.getByText("Intake closed").first().waitFor({ timeout: 5000 }).catch(() => {});
+    check("Intakes: closing sends status only", state.intakeWrites.some((w) => w.method === "PATCH" && w.body.status === "closed" && Object.keys(w.body).length === 1));
+    check("Intakes: after closing, nothing announced", await page.getByText(/No intake is announced on the website/).waitFor({ timeout: 4000 }).then(() => true, () => false));
+
+    await openTab(page, "Admissions");
+    check("Admissions: registration shows its intake", await page.getByRole("row").filter({ hasText: "Aline Uwase" }).getByText("January 2027 intake").waitFor({ timeout: 6000 }).then(() => true, () => false));
+    check("Intakes: no deletes, no page errors", !state.writes.some((w) => w.includes("DELETE")) && errors.length === 0, [...state.writes, ...errors].join("; "));
+    await ctx.close();
+  }
+
+  // K. Public: floating banner, homepage and Register page use the admin's intake
+  for (const vp of [desktop, mobile]) {
+    const tag = vp === desktop ? "desktop" : "mobile";
+    const { ctx, page, state, errors } = await newPage(browser, { viewport: vp, loggedIn: false });
+    await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+    const banner = page.getByRole("region", { name: "Next intake" });
+    const shown = await banner.waitFor({ timeout: 10000 }).then(() => true, () => false);
+    check(`[${tag}] floating banner shows the open intake`, shown && /January 2027 intake/.test(await banner.innerText()));
+    if (tag === "desktop") check("[desktop] banner shows fees", /In-person 130,000 RWF · Online 60,000 RWF/.test(await banner.innerText()), await banner.innerText());
+    const bb = await banner.locator("> div").boundingBox();
+    const nav = await page.locator("nav").first().boundingBox();
+    check(`[${tag}] banner floats just below the header, on screen`, !!bb && !!nav && bb.y >= nav.y + nav.height - 1 && bb.y < nav.y + nav.height + 20 && bb.x >= 0 && bb.x + bb.width <= vp.width + 1, JSON.stringify({ bb, nav }));
+    check(`[${tag}] banner stays visible while scrolling`, await page.evaluate(() => window.scrollTo(0, 1500)).then(() => banner.isVisible()));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    check(`[${tag}] no sideways scroll with banner`, await noHorizontalOverflow(page));
+    if (tag === "desktop") check("[desktop] homepage offer strip shows the intake fees, not fixed prices", await page.getByText("In-person: 130,000 RWF").isVisible() && await page.getByText("Online: 60,000 RWF").isVisible() && (await page.getByText("SPECIAL OFFER").count()) === 0);
+    check(`[${tag}] private intake notes never on the page`, !(await page.content()).includes("room booking"));
+    await page.screenshot({ path: path.join(outDir, `public-intake-banner-${tag}.png`) });
+    const heroIntake = await page.getByText(/next intake starts/i).first().innerText().catch(() => "");
+    check(`[${tag}] homepage hero uses the intake date`, heroIntake.includes(new Date(`${kigaliDay(15)}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })), heroIntake);
+    await banner.getByRole("button", { name: "Hide intake announcement" }).click();
+    check(`[${tag}] banner can be dismissed`, (await banner.count()) === 0);
+    await page.goto(`${BASE}/about`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(800);
+    check(`[${tag}] dismissed banner stays hidden on other pages`, (await page.getByRole("region", { name: "Next intake" }).count()) === 0);
+
+    if (tag === "desktop") {
+      await page.goto(`${BASE}/register`, { waitUntil: "domcontentloaded" });
+      const intakeSel = page.getByRole("combobox", { name: "Intake" });
+      await intakeSel.waitFor({ timeout: 10000 });
+      check("Register: banner hidden on the Register page itself", (await page.getByRole("region", { name: "Next intake" }).count()) === 0);
+      check("Register: intake preselected", /January 2027 intake/.test(await intakeSel.innerText()));
+      check("Register: deadline and public note shown", await page.getByText(/Register by .*Classes start Monday at 8:00/).isVisible());
+      await page.getByPlaceholder("Full Name").fill("Test Person");
+      await page.getByPlaceholder("Phone Number").fill("+250788000009");
+      await page.getByPlaceholder("Email Address").fill("test.person@example.com");
+      await page.getByRole("combobox").filter({ hasText: "Select Level" }).click();
+      const lv = await page.getByRole("option").allInnerTexts();
+      check("Register: only the intake's levels offered (A1, A2)", lv.length === 2 && lv[0].startsWith("A1") && lv[1].startsWith("A2"), JSON.stringify(lv));
+      await page.getByRole("option", { name: /A2/ }).click();
+      await page.getByRole("combobox").filter({ hasText: "Preferred Schedule" }).click();
+      await page.getByRole("option", { name: /Weekend/ }).click();
+      await page.getByRole("combobox").filter({ hasText: "Class Mode" }).click();
+      const md = await page.getByRole("option").allInnerTexts();
+      check("Register: class types show the intake's fees", JSON.stringify(md) === JSON.stringify(["In-person (130,000 RWF)", "Online (60,000 RWF)"]), JSON.stringify(md));
+      await page.getByRole("option", { name: /Online/ }).click();
+      await page.getByRole("button", { name: "Submit Registration" }).click();
+      await page.waitForTimeout(1200);
+      const sent = state.regInserts[0];
+      check("Register: registration names the chosen intake", !!sent && sent.intake_id === "i1" && sent.level === "A2" && sent.class_mode === "online" && !("status" in sent), JSON.stringify(sent));
+    }
+    check(`[${tag}] public intake pages: no page errors, no intake writes`, errors.length === 0 && state.intakeWrites.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // L. Before the intakes database update: everything behaves as today
+  {
+    const { ctx, page, state, errors } = await newPage(browser, { viewport: desktop, loggedIn: false, intakesMissing: true });
+    await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+    check("No intakes yet: no banner", (await page.getByRole("region", { name: "Next intake" }).count()) === 0);
+    check("No intakes yet: homepage offer strip unchanged", await page.getByText("SPECIAL OFFER: 130,000 RWF").isVisible());
+    await page.goto(`${BASE}/register`, { waitUntil: "networkidle" });
+    check("No intakes yet: no intake picker", (await page.getByRole("combobox", { name: "Intake" }).count()) === 0);
+    await page.getByPlaceholder("Full Name").fill("Test Person");
+    await page.getByPlaceholder("Phone Number").fill("+250788000009");
+    await page.getByPlaceholder("Email Address").fill("test.person@example.com");
+    await page.getByRole("combobox").filter({ hasText: "Select Level" }).click();
+    check("No intakes yet: all 4 levels offered", (await page.getByRole("option").count()) === 4);
+    await page.getByRole("option", { name: /A1/ }).click();
+    await page.getByRole("combobox").filter({ hasText: "Preferred Schedule" }).click();
+    await page.getByRole("option", { name: /Morning/ }).click();
+    await page.getByRole("combobox").filter({ hasText: "Class Mode" }).click();
+    check("No intakes yet: current price labels unchanged", JSON.stringify(await page.getByRole("option").allInnerTexts()) === JSON.stringify(["In-Person (150,000 RWF → 130,000 RWF)", "Online (60,000 RWF)"]));
+    await page.getByRole("option", { name: /Online/ }).click();
+    await page.getByRole("button", { name: "Submit Registration" }).click();
+    await page.waitForTimeout(1200);
+    check("No intakes yet: registration sent without intake_id (works as today)", !!state.regInserts[0] && !("intake_id" in state.regInserts[0]), JSON.stringify(state.regInserts[0]));
+    check("No intakes yet: no page errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await newPage(browser, { viewport: desktop, loggedIn: true, admin: true, intakesMissing: true });
+    await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    await openTab(page, "Intakes");
+    check("No intakes yet: admin Intakes tab shows the notice", await page.getByText("Intakes is not set up yet").waitFor({ timeout: 8000 }).then(() => true, () => false));
+    await openTab(page, "Admissions");
+    check("No intakes yet: Admissions still loads", await page.getByText("Aline Uwase").filter({ visible: true }).first().waitFor({ timeout: 8000 }).then(() => true, () => false));
+    await openTab(page, "Reports");
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download Admissions report" }).click()]);
+    const csv = fs.readFileSync(await dl.path(), "utf8");
+    check("No intakes yet: admissions report works, no intake column", csv.includes("Aline Uwase") && !csv.split("\r\n")[0].includes("Intake"));
+    check("No intakes yet: admin no page errors", errors.length === 0, errors.join("; "));
     await ctx.close();
   }
 

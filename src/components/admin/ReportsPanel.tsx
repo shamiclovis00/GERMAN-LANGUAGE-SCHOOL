@@ -12,14 +12,20 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 async function buildReport(key: ReportKey): Promise<{ headers: string[]; rows: CsvValue[][] }> {
   if (key === "admissions") {
-    const { data, error } = await supabase
-      .from("registrations")
-      .select("created_at, full_name, email, phone, level, preferred_time, class_mode, status, status_changed_at")
-      .order("created_at", { ascending: false });
+    // The intake column exists only once the intakes feature is set up.
+    const ints = await supabase.from("intakes").select("id, name");
+    const hasIntakes = !ints.error;
+    const intakeName = new Map((ints.data ?? []).map((i) => [i.id, i.name]));
+    const cols = "created_at, full_name, email, phone, level, preferred_time, class_mode, status, status_changed_at" + (hasIntakes ? ", intake_id" : "");
+    const { data, error } = await supabase.from("registrations").select(cols).order("created_at", { ascending: false });
     if (error) throw error;
+    type Row = { created_at: string; full_name: string; email: string; phone: string; level: string; preferred_time: string; class_mode: string; status: string; status_changed_at: string | null; intake_id?: string | null };
     return {
-      headers: ["Registered", "Name", "Email", "Phone", "Requested level", "Preferred time", "Class type", "Status", "Status changed"],
-      rows: (data ?? []).map((r) => [r.created_at, r.full_name, r.email, r.phone, r.level, r.preferred_time, r.class_mode, r.status, r.status_changed_at]),
+      headers: ["Registered", "Name", "Email", "Phone", "Requested level", "Preferred time", "Class type", "Status", "Status changed", ...(hasIntakes ? ["Intake"] : [])],
+      rows: ((data ?? []) as unknown as Row[]).map((r) => [
+        r.created_at, r.full_name, r.email, r.phone, r.level, r.preferred_time, r.class_mode, r.status, r.status_changed_at,
+        ...(hasIntakes ? [r.intake_id ? intakeName.get(r.intake_id) ?? "" : ""] : []),
+      ]),
     };
   }
   const [profiles, admins, regs] = await Promise.all([

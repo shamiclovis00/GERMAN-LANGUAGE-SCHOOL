@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { upcomingIntake } from "@/config/site";
 import { attendanceRate, isMissingTable, kigaliToday } from "@/lib/classes";
+import { formatIntakeDate } from "@/lib/intakes";
 
-type Tab = "admissions" | "students" | "classes" | "attendance" | "learning" | "certificates" | "messages" | "reports";
+type Tab = "admissions" | "intakes" | "students" | "classes" | "attendance" | "learning" | "certificates" | "messages" | "reports";
 
 interface Activity {
   at: string;
@@ -44,7 +45,8 @@ export default function OverviewPanel({ unread, onOpen }: { unread: number; onOp
   const [activity, setActivity] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const intake = upcomingIntake();
+  const [dbIntake, setDbIntake] = useState<{ ready: boolean; label: string | null }>({ ready: false, label: null });
+  const intake = dbIntake.ready ? dbIntake.label : upcomingIntake();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,6 +70,13 @@ export default function OverviewPanel({ unread, onOpen }: { unread: number; onOp
       supabase.from("attendance").select("status").gte("session_date", monthAgo),
     ]);
     const classesReady = !isMissingTable(activeClasses.error) && !isMissingTable(recentAttendance.error);
+    // Next open intake set by the admin (falls back to the fixed date in config if intakes aren't set up).
+    const today = kigaliToday();
+    const nextIntake = await supabase.from("intakes").select("name, starts_on, registration_closes_on").eq("status", "open").gte("starts_on", today).order("starts_on").limit(5);
+    if (!isMissingTable(nextIntake.error) && !nextIntake.error) {
+      const live = (nextIntake.data ?? []).find((i) => !i.registration_closes_on || i.registration_closes_on >= today);
+      setDbIntake({ ready: true, label: live ? `${live.name} · ${formatIntakeDate(live.starts_on)}` : null });
+    }
     const firstError = [profiles, admins, pending, unverified, weekResults, regs, results, messages, certs].find((r) => r.error)?.error;
     if (firstError) setError(firstError.message);
 
@@ -121,7 +130,13 @@ export default function OverviewPanel({ unread, onOpen }: { unread: number; onOp
         ]
       : []),
     { label: "Quiz results this week", value: show(stats.resultsThisWeek), icon: GraduationCap, tab: "learning", hint: "Marked by the database" },
-    { label: "Next intake", value: intake ?? "Not set", icon: CalendarDays, hint: intake ? "Shown on the homepage" : "Set it in site settings (code) for now" },
+    {
+      label: "Next intake",
+      value: intake ?? "Not set",
+      icon: CalendarDays,
+      ...(dbIntake.ready ? { tab: "intakes" as Tab } : {}),
+      hint: intake ? "Announced on the website" : dbIntake.ready ? "Open an intake in the Intakes tab" : "Set in site settings (code) for now",
+    },
   ];
 
   return (
@@ -200,7 +215,7 @@ export default function OverviewPanel({ unread, onOpen }: { unread: number; onOp
             )}
             <li>Payments and balances</li>
             <li>Announcements</li>
-            <li>Editable prices and intake date</li>
+            {!dbIntake.ready && <li>Intakes, fees and dates</li>}
           </ul>
         </div>
       </div>

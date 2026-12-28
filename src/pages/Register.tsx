@@ -8,16 +8,24 @@ import { CheckCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { upcomingIntake } from "@/config/site";
+import { MODE_LABEL, formatIntakeDate, formatRwf, useOpenIntakes } from "@/lib/intakes";
 
 const Register = () => {
-  const intake = upcomingIntake();
+  const { intakes, next } = useOpenIntakes();
+  const intake = next ? formatIntakeDate(next.starts_on) : upcomingIntake();
   const { toast } = useToast();
   const { user } = useAuth();
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
-    name: "", phone: "", email: "", level: "", time: "", mode: "",
+    name: "", phone: "", email: "", level: "", time: "", mode: "", intakeId: "",
   });
+  // Default to the next open intake once intakes have loaded.
+  const chosenId = form.intakeId || next?.id || "";
+  const chosen = intakes?.find((i) => i.id === chosenId) ?? null;
+  const fee = (m: "inperson" | "online" | "hybrid") => (chosen ? chosen[`fee_${m}` as const] : null);
+  const offers = (m: string) => !chosen || chosen.class_modes.length === 0 || chosen.class_modes.includes(m);
+  const levelOffered = (l: string) => !chosen || chosen.levels.length === 0 || chosen.levels.includes(l);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +42,8 @@ const Register = () => {
       level: form.level,
       preferred_time: form.time,
       class_mode: form.mode,
+      // Only sent when the intakes feature is live (otherwise the column may not exist yet).
+      ...(chosen ? { intake_id: chosen.id } : {}),
     });
     setLoading(false);
     if (error) {
@@ -96,13 +106,31 @@ const Register = () => {
               <Input type="tel" placeholder="Phone Number" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
               <Input type="email" placeholder="Email Address" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
 
+              {intakes && intakes.length > 0 && (
+                <div>
+                  <Select value={chosenId} onValueChange={(v) => setForm({ ...form, intakeId: v })}>
+                    <SelectTrigger aria-label="Intake"><SelectValue placeholder="Choose an intake" /></SelectTrigger>
+                    <SelectContent>
+                      {intakes.map((i) => (
+                        <SelectItem key={i.id} value={i.id}>{i.name} — starts {formatIntakeDate(i.starts_on)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {chosen && (chosen.public_note || chosen.registration_closes_on) && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {chosen.registration_closes_on ? `Register by ${formatIntakeDate(chosen.registration_closes_on)}. ` : ""}
+                      {chosen.public_note ?? ""}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <Select onValueChange={(v) => setForm({ ...form, level: v })} required>
                 <SelectTrigger><SelectValue placeholder="Select Level" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="A1">A1 — Beginner</SelectItem>
-                  <SelectItem value="A2">A2 — Elementary</SelectItem>
-                  <SelectItem value="B1">B1 — Intermediate</SelectItem>
-                  <SelectItem value="B2">B2 — Upper Intermediate</SelectItem>
+                  {[["A1", "Beginner"], ["A2", "Elementary"], ["B1", "Intermediate"], ["B2", "Upper Intermediate"]].filter(([l]) => levelOffered(l)).map(([l, n]) => (
+                    <SelectItem key={l} value={l}>{l} — {n}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
 
@@ -118,8 +146,17 @@ const Register = () => {
               <Select onValueChange={(v) => setForm({ ...form, mode: v })} required>
                 <SelectTrigger><SelectValue placeholder="Class Mode" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="inperson">In-Person (150,000 RWF → 130,000 RWF)</SelectItem>
-                  <SelectItem value="online">Online (60,000 RWF)</SelectItem>
+                  {chosen ? (
+                    // Fees set by the admin for this intake.
+                    (["inperson", "online"] as const).filter(offers).map((m) => (
+                      <SelectItem key={m} value={m}>{MODE_LABEL[m]}{fee(m) !== null ? ` (${formatRwf(fee(m))})` : ""}</SelectItem>
+                    ))
+                  ) : (
+                    <>
+                      <SelectItem value="inperson">In-Person (150,000 RWF → 130,000 RWF)</SelectItem>
+                      <SelectItem value="online">Online (60,000 RWF)</SelectItem>
+                    </>
+                  )}
                 </SelectContent>
               </Select>
 
