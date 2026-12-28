@@ -62,7 +62,7 @@ const sampleAttendance = () => [1, 2, 3].flatMap((d) => [
 ]);
 
 const sampleIntakes = () => [
-  { id: "i1", name: "January 2027 intake", starts_on: kigaliDay(15), registration_closes_on: kigaliDay(10), levels: ["A1", "A2"], class_modes: ["inperson", "online"], fee_inperson: 130000, fee_online: 60000, fee_hybrid: null, status: "open", public_note: "Classes start Monday at 8:00", notes: "private: room booking" },
+  { id: "i1", name: "January 2027 intake", starts_on: kigaliDay(15), registration_closes_on: kigaliDay(10), ends_on: kigaliDay(105), levels: ["A1", "A2"], class_modes: ["inperson", "online"], fee_inperson: 130000, fee_online: 60000, fee_hybrid: null, status: "open", public_note: "Classes start Monday at 8:00", notes: "private: room booking" },
   { id: "i2", name: "March 2027 (draft)", starts_on: kigaliDay(80), registration_closes_on: null, levels: [], class_modes: [], fee_inperson: null, fee_online: null, fee_hybrid: null, status: "draft", public_note: null, notes: null },
 ];
 
@@ -531,27 +531,40 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Intakes: admin sees private notes", await jan.getByText("Private: private: room booking").isVisible());
 
     await page.getByRole("button", { name: "New intake" }).first().click();
-    await page.getByLabel("Name").fill("April 2027 intake");
-    await page.getByLabel("Start date").fill(kigaliDay(100));
-    await page.getByLabel("Register by (optional)").fill(kigaliDay(90));
-    await page.getByRole("button", { name: "Online", exact: true }).click();
+    const dlg = page.getByRole("dialog");
+    const labels = await dlg.locator("label, legend").allInnerTexts();
+    check("Intakes form: only name, deadline, start, end and fees", JSON.stringify(labels) === JSON.stringify(["Intake name", "Registration deadline", "Starting date", "Ending date", "Fee (RWF)", "In-person", "Online"]) && (await dlg.getByRole("button", { name: /^(A1|B1|Hybrid)$/ }).count()) === 0 && (await dlg.getByLabel(/note/i).count()) === 0, JSON.stringify(labels));
+    await page.getByLabel("Intake name").fill("April 2027 intake");
+    await page.getByLabel("Registration deadline").fill(kigaliDay(90));
+    await page.getByLabel("Starting date").fill(kigaliDay(100));
+    await page.getByRole("button", { name: "Create intake" }).click();
+    check("Intakes: ending date required", await page.getByText("Choose the ending date.").first().isVisible() && state.intakeWrites.length === 0);
+    await page.getByLabel("Ending date").fill(kigaliDay(95));
+    await page.getByRole("button", { name: "Create intake" }).click();
+    check("Intakes: ending before starting refused", await page.getByText("The ending date must be on or after the starting date.").first().isVisible() && state.intakeWrites.length === 0);
+    await page.getByLabel("Ending date").fill(kigaliDay(190));
+    await page.getByRole("button", { name: "Create intake" }).click();
+    check("Intakes: at least one fee required", await page.getByText("Enter at least one fee (in-person or online).").first().isVisible() && state.intakeWrites.length === 0);
     await page.getByLabel("Online fee in RWF").fill("6O,000");
     await page.getByRole("button", { name: "Create intake" }).click();
     check("Intakes: a non-number fee is refused before saving", await page.getByText("The online fee must be a whole number of francs.").first().isVisible() && state.intakeWrites.length === 0);
     await page.getByLabel("Online fee in RWF").fill("65,000");
-    await page.getByRole("button", { name: "B1", exact: true }).click();
+    await page.getByLabel("In-person fee in RWF").fill("130000");
+    await page.getByRole("dialog").screenshot({ path: path.join(outDir, "admin-intake-form.png") });
+    await page.getByLabel("In-person fee in RWF").fill("");
     await page.getByRole("button", { name: "Create intake" }).click();
     await page.getByText("Intake created").first().waitFor({ timeout: 5000 }).catch(() => {});
     const ins = state.intakeWrites.find((w) => w.method === "POST");
-    check("Intakes: create sends fee as a number, levels, types, draft", !!ins && ins.body.fee_online === 65000 && ins.body.fee_inperson === null && JSON.stringify(ins.body.class_modes) === '["online"]' && JSON.stringify(ins.body.levels) === '["B1"]' && ins.body.status === "draft" && ins.body.starts_on === kigaliDay(100), JSON.stringify(ins && ins.body));
+    check("Intakes: create sends dates, fee as a number, online only, draft", !!ins && ins.body.fee_online === 65000 && ins.body.fee_inperson === null && JSON.stringify(ins.body.class_modes) === '["online"]' && !("levels" in ins.body) && ins.body.status === "draft" && ins.body.starts_on === kigaliDay(100) && ins.body.ends_on === kigaliDay(190) && ins.body.registration_closes_on === kigaliDay(90), JSON.stringify(ins && ins.body));
     check("Intakes: browser never sends who created it", !!ins && !("created_by" in ins.body));
+    check("Intakes: new intake card shows dates and only the online fee", await page.getByRole("article", { name: "Intake April 2027 intake" }).getByText(/^Fees: Online 65,000 RWF$/).waitFor({ timeout: 4000 }).then(() => true, () => false) && await page.getByRole("article", { name: "Intake April 2027 intake" }).getByText(/ – /).isVisible());
 
     await jan.getByRole("button", { name: "Edit January 2027 intake" }).click();
     await page.getByLabel("In-person fee in RWF").fill("135000");
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Intake updated").first().waitFor({ timeout: 5000 }).catch(() => {});
     const upd = state.intakeWrites.find((w) => w.method === "PATCH");
-    check("Intakes: admin edits the fee (update, not new row)", !!upd && upd.body.fee_inperson === 135000 && upd.query.includes("id=eq.i1"), JSON.stringify(upd && upd.body));
+    check("Intakes: admin edits the fee (update, not new row)", !!upd && upd.body.fee_inperson === 135000 && upd.body.ends_on === kigaliDay(105) && !("status" in upd.body) && upd.query.includes("id=eq.i1"), JSON.stringify(upd && upd.body));
     check("Intakes: edited fee shown", await jan.getByText("Fees: In-person 135,000 RWF · Online 60,000 RWF").waitFor({ timeout: 4000 }).then(() => true, () => false));
     await page.screenshot({ path: path.join(outDir, "admin-intakes.png"), fullPage: true });
 
@@ -599,7 +612,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
       await intakeSel.waitFor({ timeout: 10000 });
       check("Register: banner hidden on the Register page itself", (await page.getByRole("region", { name: "Next intake" }).count()) === 0);
       check("Register: intake preselected", /January 2027 intake/.test(await intakeSel.innerText()));
-      check("Register: deadline and public note shown", await page.getByText(/Register by .*Classes start Monday at 8:00/).isVisible());
+      check("Register: dates, deadline and note shown", await page.getByText(/Classes run .* – .*Register by .*Classes start Monday at 8:00/).isVisible());
       await page.getByPlaceholder("Full Name").fill("Test Person");
       await page.getByPlaceholder("Phone Number").fill("+250788000009");
       await page.getByPlaceholder("Email Address").fill("test.person@example.com");

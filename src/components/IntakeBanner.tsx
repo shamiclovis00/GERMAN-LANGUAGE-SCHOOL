@@ -42,6 +42,7 @@ export default function IntakeBanner() {
         <p className="flex-1 min-w-0 leading-snug">
           <span className="font-bold">{next.name}</span>
           <span> · starts {formatIntakeDate(next.starts_on)}</span>
+          {next.ends_on && <span className="hidden xl:inline"> – {formatIntakeDate(next.ends_on)}</span>}
           {fees.length > 0 && (
             <span className="hidden md:inline"> · {fees.map(([m, f]) => `${MODE_LABEL[m]} ${formatRwf(f)}`).join(" · ")}</span>
           )}

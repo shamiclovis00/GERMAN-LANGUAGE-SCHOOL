@@ -5,11 +5,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { LEVELS, isMissingTable, kigaliToday } from "@/lib/classes";
+import { isMissingTable, kigaliToday } from "@/lib/classes";
 import { MODE_LABEL, formatIntakeDate, formatRwf, resetOpenIntakesCache } from "@/lib/intakes";
 import SetupNotice from "@/components/admin/SetupNotice";
 
@@ -18,6 +17,7 @@ interface Intake {
   name: string;
   starts_on: string;
   registration_closes_on: string | null;
+  ends_on?: string | null;
   levels: string[];
   class_modes: string[];
   fee_inperson: number | null;
@@ -36,42 +36,21 @@ interface RegLite {
 type Draft = {
   id?: string;
   name: string;
-  starts_on: string;
   registration_closes_on: string;
-  levels: string[];
-  class_modes: string[];
+  starts_on: string;
+  ends_on: string;
   fee_inperson: string;
   fee_online: string;
-  fee_hybrid: string;
-  status: string;
-  public_note: string;
-  notes: string;
 };
 const MODES = ["inperson", "online", "hybrid"] as const;
-const emptyDraft = (): Draft => ({
-  name: "",
-  starts_on: "",
-  registration_closes_on: "",
-  levels: [],
-  class_modes: [],
-  fee_inperson: "",
-  fee_online: "",
-  fee_hybrid: "",
-  status: "draft",
-  public_note: "",
-  notes: "",
-});
+/** The two class types the form sets fees for. */
+const FORM_MODES = ["inperson", "online"] as const;
+const emptyDraft = (): Draft => ({ name: "", registration_closes_on: "", starts_on: "", ends_on: "", fee_inperson: "", fee_online: "" });
 const statusStyle: Record<string, string> = {
   open: "bg-emerald-100 text-emerald-800 hover:bg-emerald-100",
   draft: "bg-amber-100 text-amber-800 hover:bg-amber-100",
   closed: "bg-muted text-muted-foreground hover:bg-muted",
 };
-const STATUS_HELP: Record<string, string> = {
-  draft: "Draft: only you see it.",
-  open: "Open: shown on the website and selectable when registering (until the deadline or start date).",
-  closed: "Closed: hidden from the website; registrations stay linked.",
-};
-
 /** "130,000" / "130000" / "" -> 130000 | null | NaN (invalid) */
 const parseFee = (s: string): number | null => {
   const clean = s.replace(/[\s,]/g, "");
@@ -80,14 +59,18 @@ const parseFee = (s: string): number | null => {
 };
 
 function validate(d: Draft): string | null {
-  if (!d.name.trim()) return "Give the intake a name, e.g. \"January 2027 intake\".";
-  if (!d.starts_on) return "Choose the start date.";
-  if (d.registration_closes_on && d.registration_closes_on > d.starts_on) return "The registration deadline must be on or before the start date.";
-  for (const m of MODES) {
+  if (!d.name.trim()) return 'Give the intake a name, e.g. "January 2027 intake".';
+  if (!d.registration_closes_on) return "Choose the registration deadline.";
+  if (!d.starts_on) return "Choose the starting date.";
+  if (!d.ends_on) return "Choose the ending date.";
+  if (d.registration_closes_on > d.starts_on) return "The registration deadline must be on or before the starting date.";
+  if (d.ends_on < d.starts_on) return "The ending date must be on or after the starting date.";
+  for (const m of FORM_MODES) {
     const f = parseFee(d[`fee_${m}`]);
     if (Number.isNaN(f)) return `The ${MODE_LABEL[m].toLowerCase()} fee must be a whole number of francs.`;
     if (f !== null && f > 10_000_000) return `The ${MODE_LABEL[m].toLowerCase()} fee looks too large.`;
   }
+  if (FORM_MODES.every((m) => parseFee(d[`fee_${m}`]) === null)) return "Enter at least one fee (in-person or online).";
   return null;
 }
 
@@ -153,18 +136,19 @@ export default function IntakesPanel({ onChanged }: { onChanged?: () => void }) 
       return;
     }
     setSaving(true);
+    const fee_inperson = parseFee(draft.fee_inperson);
+    const fee_online = parseFee(draft.fee_online);
     const row = {
       name: draft.name.trim(),
+      registration_closes_on: draft.registration_closes_on,
       starts_on: draft.starts_on,
-      registration_closes_on: draft.registration_closes_on || null,
-      levels: LEVELS.filter((l) => draft.levels.includes(l)),
-      class_modes: MODES.filter((m) => draft.class_modes.includes(m)),
-      fee_inperson: parseFee(draft.fee_inperson),
-      fee_online: parseFee(draft.fee_online),
-      fee_hybrid: parseFee(draft.fee_hybrid),
-      status: draft.status,
-      public_note: draft.public_note.trim() || null,
-      notes: draft.notes.trim() || null,
+      ends_on: draft.ends_on,
+      fee_inperson,
+      fee_online,
+      // The class types offered are the ones with a fee.
+      class_modes: FORM_MODES.filter((m) => (m === "inperson" ? fee_inperson : fee_online) !== null),
+      // New intakes start as drafts; open them from the card.
+      ...(draft.id ? {} : { status: "draft" }),
     };
     const res = draft.id
       ? await supabase.from("intakes").update(row).eq("id", draft.id).select("id")
@@ -174,7 +158,7 @@ export default function IntakesPanel({ onChanged }: { onChanged?: () => void }) 
       toast({ title: "Could not save the intake", description: res.error?.message ?? "The database did not accept the change.", variant: "destructive" });
       return;
     }
-    toast({ title: draft.id ? "Intake updated" : "Intake created", description: `${row.name}${row.status === "open" ? " is open on the website." : row.status === "draft" ? " is saved as a draft (not public yet)." : " is closed."}` });
+    toast({ title: draft.id ? "Intake updated" : "Intake created", description: draft.id ? row.name : `${row.name} is saved as a draft. Set it to Open to announce it on the website.` });
     setDraft(null);
     await afterChange();
   };
@@ -196,19 +180,12 @@ export default function IntakesPanel({ onChanged }: { onChanged?: () => void }) 
     setDraft({
       id: i.id,
       name: i.name,
-      starts_on: i.starts_on,
       registration_closes_on: i.registration_closes_on ?? "",
-      levels: i.levels ?? [],
-      class_modes: i.class_modes ?? [],
+      starts_on: i.starts_on,
+      ends_on: i.ends_on ?? "",
       fee_inperson: i.fee_inperson?.toString() ?? "",
       fee_online: i.fee_online?.toString() ?? "",
-      fee_hybrid: i.fee_hybrid?.toString() ?? "",
-      status: i.status,
-      public_note: i.public_note ?? "",
-      notes: i.notes ?? "",
     });
-
-  const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
   if (notSetUp) return <SetupNotice feature="Intakes" />;
 
@@ -217,7 +194,7 @@ export default function IntakesPanel({ onChanged }: { onChanged?: () => void }) 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-xl font-bold text-foreground">Intakes</h2>
-          <p className="text-sm text-muted-foreground">Start dates, deadlines and fees. The next open intake is announced on the website.</p>
+          <p className="text-sm text-muted-foreground">Deadlines, dates and fees. The next open intake is announced on the website.</p>
         </div>
         <div className="flex gap-2 self-end sm:self-auto">
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
@@ -256,7 +233,7 @@ export default function IntakesPanel({ onChanged }: { onChanged?: () => void }) 
             const pending = list.filter((r) => r.status === "pending").length;
             const started = i.starts_on < today;
             const deadlinePassed = !!i.registration_closes_on && i.registration_closes_on < today;
-            const fees = MODES.filter((m) => i[`fee_${m}`] !== null);
+            const fees = MODES.filter((m) => i[`fee_${m}`] != null);
             return (
               <article key={i.id} className="bg-card rounded-xl shadow-card p-4 sm:p-5" aria-label={`Intake ${i.name}`}>
                 <div className="flex items-start justify-between gap-3 mb-2">
@@ -276,10 +253,10 @@ export default function IntakesPanel({ onChanged }: { onChanged?: () => void }) 
                 </div>
                 <ul className="text-sm text-muted-foreground space-y-1 mb-3">
                   <li className="flex items-center gap-2">
-                    <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" /> Starts {formatIntakeDate(i.starts_on)}
-                    {i.registration_closes_on && ` · register by ${formatIntakeDate(i.registration_closes_on)}`}
+                    <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {formatIntakeDate(i.starts_on)}{i.ends_on ? ` – ${formatIntakeDate(i.ends_on)}` : ""}
                   </li>
-                  <li>Levels: {i.levels.length ? i.levels.join(", ") : "all"} · {i.class_modes.length ? i.class_modes.map((m) => MODE_LABEL[m] ?? m).join(", ") : "all class types"}</li>
+                  {i.registration_closes_on && <li>Register by {formatIntakeDate(i.registration_closes_on)}</li>}
                   <li className="text-foreground">
                     Fees: {fees.length ? fees.map((m) => `${MODE_LABEL[m]} ${formatRwf(i[`fee_${m}`])}`).join(" · ") : <span className="text-muted-foreground">not set</span>}
                   </li>
@@ -321,77 +298,47 @@ export default function IntakesPanel({ onChanged }: { onChanged?: () => void }) 
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{draft?.id ? "Edit intake" : "New intake"}</DialogTitle>
-            <DialogDescription>Fees you enter here are shown publicly while the intake is open.</DialogDescription>
+            <DialogDescription>Dates and fees are shown publicly once you set the intake to Open.</DialogDescription>
           </DialogHeader>
           {draft && (
             <div className="space-y-4">
               <div>
-                <Label htmlFor="intake-name">Name</Label>
+                <Label htmlFor="intake-name">Intake name</Label>
                 <Input id="intake-name" value={draft.name} maxLength={120} placeholder="e.g. January 2027 intake" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+              </div>
+              <div>
+                <Label htmlFor="intake-deadline">Registration deadline</Label>
+                <Input id="intake-deadline" type="date" value={draft.registration_closes_on} max={draft.starts_on || undefined} onChange={(e) => setDraft({ ...draft, registration_closes_on: e.target.value })} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label htmlFor="intake-start">Start date</Label>
+                  <Label htmlFor="intake-start">Starting date</Label>
                   <Input id="intake-start" type="date" value={draft.starts_on} onChange={(e) => setDraft({ ...draft, starts_on: e.target.value })} />
                 </div>
                 <div>
-                  <Label htmlFor="intake-deadline">Register by (optional)</Label>
-                  <Input id="intake-deadline" type="date" value={draft.registration_closes_on} max={draft.starts_on || undefined} onChange={(e) => setDraft({ ...draft, registration_closes_on: e.target.value })} />
+                  <Label htmlFor="intake-end">Ending date</Label>
+                  <Input id="intake-end" type="date" value={draft.ends_on} min={draft.starts_on || undefined} onChange={(e) => setDraft({ ...draft, ends_on: e.target.value })} />
                 </div>
               </div>
               <fieldset>
-                <legend className="text-sm font-medium mb-1.5">Levels (none selected = all)</legend>
-                <div className="flex flex-wrap gap-1.5">
-                  {LEVELS.map((l) => (
-                    <Button key={l} type="button" size="sm" variant={draft.levels.includes(l) ? "default" : "outline"} aria-pressed={draft.levels.includes(l)} onClick={() => setDraft({ ...draft, levels: toggle(draft.levels, l) })}>
-                      {l}
-                    </Button>
+                <legend className="text-sm font-medium mb-1.5">Fee (RWF)</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {FORM_MODES.map((m) => (
+                    <div key={m}>
+                      <Label htmlFor={`intake-fee-${m}`} className="text-xs text-muted-foreground">{MODE_LABEL[m]}</Label>
+                      <Input
+                        id={`intake-fee-${m}`}
+                        inputMode="numeric"
+                        aria-label={`${MODE_LABEL[m]} fee in RWF`}
+                        placeholder={m === "inperson" ? "e.g. 130000" : "e.g. 60000"}
+                        value={draft[`fee_${m}`]}
+                        onChange={(e) => setDraft({ ...draft, [`fee_${m}`]: e.target.value })}
+                      />
+                    </div>
                   ))}
                 </div>
+                <p className="text-xs text-muted-foreground mt-1">Leave one empty if this intake doesn't offer that class type.</p>
               </fieldset>
-              <fieldset>
-                <legend className="text-sm font-medium mb-1.5">Class types and fees (RWF)</legend>
-                <div className="space-y-2">
-                  {MODES.map((m) => {
-                    const on = draft.class_modes.includes(m);
-                    return (
-                      <div key={m} className="flex items-center gap-2">
-                        <Button type="button" size="sm" className="w-28" variant={on ? "default" : "outline"} aria-pressed={on} onClick={() => setDraft({ ...draft, class_modes: toggle(draft.class_modes, m) })}>
-                          {MODE_LABEL[m]}
-                        </Button>
-                        <Input
-                          inputMode="numeric"
-                          aria-label={`${MODE_LABEL[m]} fee in RWF`}
-                          placeholder="Fee, e.g. 130000"
-                          value={draft[`fee_${m}`]}
-                          onChange={(e) => setDraft({ ...draft, [`fee_${m}`]: e.target.value })}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">Leave a fee empty to not show it. No type selected = all types offered.</p>
-              </fieldset>
-              <div>
-                <Label htmlFor="intake-status">Status</Label>
-                <Select value={draft.status} onValueChange={(v) => setDraft({ ...draft, status: v })}>
-                  <SelectTrigger id="intake-status"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="open">Open</SelectItem>
-                    <SelectItem value="closed">Closed</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground mt-1">{STATUS_HELP[draft.status]}</p>
-              </div>
-              <div>
-                <Label htmlFor="intake-public">Public note (optional, shown on the Register page)</Label>
-                <Input id="intake-public" value={draft.public_note} maxLength={500} placeholder="e.g. Classes start on Monday at 8:00" onChange={(e) => setDraft({ ...draft, public_note: e.target.value })} />
-              </div>
-              <div>
-                <Label htmlFor="intake-notes">Private notes (only you see these)</Label>
-                <Textarea id="intake-notes" value={draft.notes} maxLength={2000} rows={3} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
-              </div>
             </div>
           )}
           <DialogFooter className="gap-2">
