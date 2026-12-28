@@ -67,14 +67,26 @@ const sampleIntakes = () => [
   { id: "i2", name: "March 2027 (draft)", starts_on: kigaliDay(80), registration_closes_on: null, levels: [], class_modes: [], fee_inperson: null, fee_online: null, fee_hybrid: null, status: "draft", public_note: null, notes: null },
 ];
 
+const sampleLessons = () => [
+  { id: "L1", title: "German Alphabet – Full Guide", topic: "Alphabet & Pronunciation", level: "A1", youtube_id: "VimJdZlhjyM", assessment_id: "lesson:German Alphabet – Full Guide", status: "published", sort_order: 10 },
+  { id: "L2", title: "Pronunciation Practice", topic: "Alphabet & Pronunciation", level: "A1", youtube_id: "xYuPIQMvEsg", assessment_id: "lesson:Pronunciation Practice", status: "published", sort_order: 20 },
+  { id: "L3", title: "Numbers 1–100 in German", topic: "Numbers & Counting", level: "A1", youtube_id: "HDaH9GWowcE", assessment_id: "lesson:Numbers 1–100 in German", status: "published", sort_order: 30 },
+  { id: "L4", title: "Articles: der, die, das", topic: "Basic Grammar", level: "A1-A2", youtube_id: null, assessment_id: "lesson:Articles: der, die, das", status: "hidden", sort_order: 40 },
+  { id: "L6", title: "At the Restaurant", topic: "Conversations", level: "A2-B1", youtube_id: null, assessment_id: "lesson:At the Restaurant", status: "hidden", sort_order: 60 },
+  { id: "L7", title: "Talking about work", topic: "Conversations", level: "B1", youtube_id: "abcdefghijk", assessment_id: null, status: "published", sort_order: 70 },
+];
+
+// Screenshots are evidence, not checks: never let a slow web-font stall the run.
+const snap = (p, o) => p.screenshot({ timeout: 15000, ...o }).catch((e) => console.log(`(screenshot skipped: ${e.message.split("\n")[0]})`));
+
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
 
-async function newPage(browser, { viewport, loggedIn, admin, patchBlocked, classesMissing, intakesMissing, userId }) {
+async function newPage(browser, { viewport, loggedIn, admin, patchBlocked, classesMissing, intakesMissing, lessonsMissing, userId }) {
   const ctx = await browser.newContext({ viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500 });
   const state = { regs: sampleRegs(), patches: [], unexpected: [], writes: [], classWrites: [],
     classes: sampleClasses(), class_enrollments: sampleEnrollments(), attendance: sampleAttendance(),
-    intakes: sampleIntakes(), intakeWrites: [], regInserts: [] };
+    intakes: sampleIntakes(), intakeWrites: [], regInserts: [], lessons: sampleLessons(), lessonWrites: [] };
   state.regs[0].intake_id = "i1";
   const readOnly = { profiles: sampleProfiles(), assessments: sampleAssessments(), assessment_questions: sampleQuestions(), quiz_results: sampleResults(), certificates: sampleCerts() };
   // Catch-all: no request may reach the real Supabase project.
@@ -121,6 +133,36 @@ async function newPage(browser, { viewport, loggedIn, admin, patchBlocked, class
         state.regs = state.regs.map((r) => (r.id === id ? { ...r, ...body } : r));
         return json(state.regs.filter((r) => r.id === id));
       }
+    }
+    // Lessons table (published rows for everyone, all rows for the admin) + lesson quiz RPC.
+    const ltable = url.pathname.split("/rest/v1/")[1];
+    if (ltable === "rpc/get_assessment") return json([{ q_position: 0, prompt: "Test question for this lesson?", options: ["Ja", "Nein"], level: "A1" }]);
+    if (ltable === "lessons") {
+      if (lessonsMissing) return json({ code: "PGRST205", message: "Could not find the table 'public.lessons' in the schema cache" }, 404);
+      const m = req.method();
+      if (m === "GET") {
+        let rows = state.lessons.filter((r) => admin || r.status === "published");
+        const st = url.searchParams.get("status");
+        if (st) rows = rows.filter((r) => r.status === st.replace("eq.", ""));
+        return json([...rows].sort((a, b) => a.sort_order - b.sort_order));
+      }
+      const body = JSON.parse(req.postData() || "null");
+      state.lessonWrites.push({ method: m, body, query: url.search });
+      if (!admin) return json({ code: "42501", message: "row-level security" }, 403);
+      if (m === "POST") {
+        if (state.lessons.some((r) => r.title.trim().toLowerCase() === body.title.trim().toLowerCase())) return json({ code: "23505", message: 'duplicate key value violates unique constraint "lessons_title_key"' }, 409);
+        const row = { id: `L-new-${state.lessons.length}`, assessment_id: null, ...body };
+        state.lessons.push(row);
+        return json([row], 201);
+      }
+      if (m === "PATCH") {
+        const id = (url.searchParams.get("id") || "").replace("eq.", "");
+        const hit = state.lessons.filter((r) => r.id === id);
+        hit.forEach((r) => Object.assign(r, body));
+        return json(hit);
+      }
+      state.writes.push(`${m} lessons`);
+      return json({ message: "denied" }, 403);
     }
     // Intakes table + open_intakes RPC.
     const itable = url.pathname.split("/rest/v1/")[1];
@@ -231,7 +273,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Non-admin sees 'Admins only'", denied);
     check("Non-admin: registrations never requested", !state.regs.length || !(await page.getByText("Aline Uwase").count()));
     check("Non-admin: no Admin button in menu", (await page.getByRole("link", { name: "Admin", exact: true }).count()) === 0);
-    await page.screenshot({ path: path.join(outDir, "admin-non-admin.png") });
+    await snap(page, { path: path.join(outDir, "admin-non-admin.png") });
     check("Non-admin: no page errors", errors.length === 0, errors.join("; "));
     await ctx.close();
   }
@@ -246,7 +288,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Admin button shown in desktop menu", (await page.getByRole("link", { name: "Admin", exact: true }).count()) === 1);
     const statText = await page.locator(".shadow-card").allInnerTexts();
     check("Stat cards show Total 3 / 1 pending / 1 approved / 1 rejected", /Total\s*3/.test(statText.join(" ")) && /pending\s*1/i.test(statText.join(" ")), statText.join(" | ").replace(/\n/g, " "));
-    await page.screenshot({ path: path.join(outDir, "admin-desktop.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "admin-desktop.png"), fullPage: true });
 
     const row = page.getByRole("row").filter({ hasText: "Aline Uwase" });
     await row.getByRole("combobox").click();
@@ -289,11 +331,11 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
     const tabsFit = await page.getByRole("tablist").evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }).catch(() => false);
     check("Mobile: all 10 dashboard tabs fit on screen", tabsFit && (await page.getByRole("tab").count()) === 10);
-    await page.screenshot({ path: path.join(outDir, "admin-mobile-overview.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "admin-mobile-overview.png"), fullPage: true });
     check("Mobile: overview has no sideways scroll", await noHorizontalOverflow(page));
     await openTab(page, "Admissions");
     await page.getByText("Aline Uwase").filter({ visible: true }).waitFor({ timeout: 10000 });
-    await page.screenshot({ path: path.join(outDir, "admin-mobile.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "admin-mobile.png"), fullPage: true });
     check("Mobile: no sideways page scroll (table scrolls inside its box)", await noHorizontalOverflow(page));
     check("Mobile: desktop table is hidden", !(await page.locator("table").isVisible()));
     const picker = page.getByRole("combobox", { name: "Change status for Aline Uwase" });
@@ -303,13 +345,13 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     await page.getByRole("option", { name: "approved" }).click();
     const mOk = await page.getByText("Status updated").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
     check("Mobile: changing status works", mOk);
-    await page.screenshot({ path: path.join(outDir, "admin-mobile-after.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "admin-mobile-after.png"), fullPage: true });
     check("Mobile: no unmocked Supabase calls", state.unexpected.length === 0, state.unexpected.join(", "));
     await page.getByRole("button", { name: /Open menu/ }).click();
     await page.waitForTimeout(600);
     const adminBtn = await page.getByRole("link", { name: "Admin", exact: true }).first().waitFor({ timeout: 3000 }).then(() => true, () => false);
     check("Mobile menu shows Admin button", adminBtn);
-    await page.screenshot({ path: path.join(outDir, "admin-mobile-menu.png") });
+    await snap(page, { path: path.join(outDir, "admin-mobile-menu.png") });
     check("Admin mobile: no page errors", errors.length === 0, errors.join("; "));
     await ctx.close();
   }
@@ -332,7 +374,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Overview: 'Not set up yet' lists payments but no longer classes", (await page.getByText("Payments and balances").isVisible()) && (await page.getByText("Classes and schedules").count()) === 0);
     check("Overview: active classes = 1", /Active classes: 1\./.test((await card("Active classes").getAttribute("aria-label")) || ""), (await card("Active classes").getAttribute("aria-label")) || "missing");
     check("Overview: attendance (30 days) = 67%", /Attendance \(30 days\): 67%/.test((await card("Attendance \\(30 days\\)").getAttribute("aria-label")) || ""), (await card("Attendance \\(30 days\\)").getAttribute("aria-label")) || "missing");
-    await page.screenshot({ path: path.join(outDir, "admin-overview.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "admin-overview.png"), fullPage: true });
     await card("Pending registrations").click();
     check("Overview card opens Admissions tab", (await page.getByRole("tab", { selected: true }).innerText()).trim() === "Admissions");
 
@@ -344,7 +386,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     const marked = (await page.locator("li:has(> span.sr-only)").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
     check("Learning: expanding a quiz marks exactly the correct answers", JSON.stringify(marked) === JSON.stringify(["Hallo (correct answer)", "Good morning (correct answer)"]), JSON.stringify(marked));
     check("Learning: German text intact", await page.getByText("Tschüss").isVisible());
-    await page.screenshot({ path: path.join(outDir, "admin-learning.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "admin-learning.png"), fullPage: true });
 
     await openTab(page, "Reports");
     check("Reports: privacy warning shown", await page.getByText(/contain students' personal details/).isVisible());
@@ -357,7 +399,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     const [dl2] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download Academic results report" }).click()]);
     const csv2 = fs.readFileSync(await dl2.path(), "utf8");
     check("Reports: results CSV has percentages", csv2.includes("Aline Uwase") && csv2.includes(",100,") && csv2.includes(",50,"));
-    await page.screenshot({ path: path.join(outDir, "admin-reports.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "admin-reports.png"), fullPage: true });
 
     check("Overview/Learning/Reports sent no database writes", state.writes.length === 0 && state.patches.length === 0 && state.classWrites.length === 0, [...state.writes, ...state.patches.map((p) => "PATCH registrations")].join(", "));
     check("Overview/Learning/Reports: no unmocked calls", state.unexpected.length === 0, state.unexpected.join(", "));
@@ -409,7 +451,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     const enrolW = state.classWrites.find((w) => w.table === "class_enrollments" && w.method === "POST");
     check("Classes: enrol sends class and student only", !!enrolW && enrolW.body.student_id === "s1" && enrolW.body.class_id.startsWith("new-classes") && Object.keys(enrolW.body).length === 2, JSON.stringify(enrolW && enrolW.body));
     check("Classes: level mismatch noted in the confirmation (A1 student, A2 class)", await page.getByText(/Aline Uwase → A2 Weekend\. Note: their official level is A1; this class is A2\./).first().waitFor({ timeout: 4000 }).then(() => true, () => false));
-    await page.screenshot({ path: path.join(outDir, "admin-classes.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "admin-classes.png"), fullPage: true });
 
     // Mark Eric as left from A1 Morning
     const a1 = page.getByRole("article", { name: "Class A1 Morning" });
@@ -445,7 +487,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Attendance: a student who left is not flagged for low attendance", (await page.getByText(/Below 75% attendance/).count()) === 0);
     const histText = await page.getByRole("region", { name: /History: A1 Morning/ }).innerText().catch(async () => page.locator("section[aria-labelledby=att-history]").innerText());
     check("Attendance: history shows rates (Aline 100%, Eric 33%)", /Aline Uwase\s+100%/.test(histText) && /Eric Mugisha \(left\)\s+33%/.test(histText), histText.slice(0, 200).replace(/\n/g, " "));
-    await page.screenshot({ path: path.join(outDir, "admin-attendance.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "admin-attendance.png"), fullPage: true });
 
     await openTab(page, "Reports");
     const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download Attendance report" }).click()]);
@@ -468,7 +510,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Attendance: low-attendance warning names an enrolled student (Eric 33%)", await page.getByText(/Below 75% attendance: Eric Mugisha \(33%\)/).isVisible());
     const btn = await page.getByRole("radiogroup", { name: "Attendance for Aline Uwase" }).getByRole("radio", { name: "Excused" }).boundingBox();
     check("Mobile attendance: status buttons on screen and tappable (≥32px)", !!btn && btn.x + btn.width <= 390 && btn.height >= 32, JSON.stringify(btn));
-    await page.screenshot({ path: path.join(outDir, "admin-mobile-attendance.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "admin-mobile-attendance.png"), fullPage: true });
     await openTab(page, "Classes");
     await page.getByRole("article", { name: "Class A1 Morning" }).waitFor({ timeout: 10000 });
     check("Mobile classes: no sideways page scroll", await noHorizontalOverflow(page));
@@ -506,7 +548,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Student: never sees the teacher's notes", (await page.getByText("private teacher note").count()) === 0);
     check("Student: own attendance rate (33%) shown", await page.getByText("33%").isVisible());
     check("Student: recent marks listed", (await page.getByRole("list", { name: "Recent attendance" }).getByRole("listitem").count()) === 3);
-    await page.screenshot({ path: path.join(outDir, "student-my-classes.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "student-my-classes.png"), fullPage: true });
     check("Student: dashboard sends no class/attendance writes", state.classWrites.length === 0);
     check("Student: no page errors", errors.length === 0, errors.join("; "));
     await ctx.close();
@@ -567,7 +609,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     const upd = state.intakeWrites.find((w) => w.method === "PATCH");
     check("Intakes: admin edits the fee (update, not new row)", !!upd && upd.body.fee_inperson === 135000 && upd.body.ends_on === kigaliDay(105) && !("status" in upd.body) && upd.query.includes("id=eq.i1"), JSON.stringify(upd && upd.body));
     check("Intakes: edited fee shown", await jan.getByText("Fees: In-person 135,000 RWF · Online 60,000 RWF").waitFor({ timeout: 4000 }).then(() => true, () => false));
-    await page.screenshot({ path: path.join(outDir, "admin-intakes.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "admin-intakes.png"), fullPage: true });
 
     await page.getByRole("combobox", { name: "Change status for January 2027 intake" }).click();
     await page.getByRole("option", { name: "Closed" }).click();
@@ -607,7 +649,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check(`[${tag}] no sideways scroll with banner`, await noHorizontalOverflow(page));
     if (tag === "desktop") check("[desktop] homepage offer strip shows the intake fees, not fixed prices", await page.getByText("In-person: 130,000 RWF").isVisible() && await page.getByText("Online: 60,000 RWF").isVisible() && (await page.getByText("SPECIAL OFFER").count()) === 0);
     check(`[${tag}] private intake notes never on the page`, !(await page.content()).includes("room booking"));
-    await page.screenshot({ path: path.join(outDir, `public-intake-banner-${tag}.png`) });
+    await snap(page, { path: path.join(outDir, `public-intake-banner-${tag}.png`) });
     const heroIntake = await page.getByText(/next intake starts/i).first().innerText().catch(() => "");
     check(`[${tag}] homepage hero uses the intake date`, heroIntake.includes(new Date(`${kigaliDay(15)}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })), heroIntake);
     await banner.getByRole("button", { name: "Hide intake announcement" }).click();
@@ -704,7 +746,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check(`[${tag}] Courses: Enroll Now opens this intake with the level`, (await page.getByRole("link", { name: "Enroll in A2 for January 2027 intake" }).getAttribute("href")) === "/register?intake=i1&level=A2");
     check(`[${tag}] Courses: level not in the intake says so (no price)`, await page.getByText("Not offered in January 2027 intake. Contact us about the next B1 class.").isVisible());
     check(`[${tag}] Courses: no sideways scroll`, await noHorizontalOverflow(page));
-    await page.screenshot({ path: path.join(outDir, `courses-intake-${tag}.png`), fullPage: true });
+    await snap(page, { path: path.join(outDir, `courses-intake-${tag}.png`), fullPage: true });
     if (tag === "desktop") {
       await page.getByRole("link", { name: "Enroll in A2 for January 2027 intake" }).click();
       await page.waitForURL(/\/register\?intake=i1&level=A2$/, { timeout: 5000 }).catch(() => {});
@@ -724,6 +766,145 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     await ctx.close();
   }
 
+  // M. Public Lessons page: admin-managed lessons, filters, pop-up player
+  for (const vp of [desktop, mobile]) {
+    const tag = vp === desktop ? "desktop" : "mobile";
+    const { ctx, page, state, errors } = await newPage(browser, { viewport: vp, loggedIn: false });
+    await page.goto(`${BASE}/lessons`, { waitUntil: "domcontentloaded" });
+    const cards = page.getByRole("button", { name: /^Play / });
+    await cards.first().waitFor({ timeout: 10000 });
+    const names = await cards.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    check(`[${tag}] Lessons: only published lessons, in the admin's order`, JSON.stringify(names) === JSON.stringify(["Play German Alphabet – Full Guide", "Play Pronunciation Practice", "Play Numbers 1–100 in German", "Play Talking about work"]), JSON.stringify(names));
+    check(`[${tag}] Lessons: hidden lessons never shown`, !(await page.locator("body").innerText()).includes("Articles: der, die, das") && !(await page.locator("body").innerText()).includes("At the Restaurant"));
+    await page.waitForTimeout(900); // let the cards finish fading in
+    const boxes = await Promise.all((await cards.all()).slice(0, 3).map((c) => c.boundingBox()));
+    if (tag === "desktop") check("[desktop] Lessons: 3 cards per row (page width used)", boxes.every((b) => Math.abs(b.y - boxes[0].y) < 2) && boxes[2].x + boxes[2].width > 1000, JSON.stringify(boxes.map((b) => Math.round(b.x))));
+    else check("[mobile] Lessons: one card per row, full width", boxes[1].y > boxes[0].y + boxes[0].height - 1 && boxes[0].width > 320);
+    const thumbs = await page.locator("ul img").evaluateAll((els) => els.map((e) => e.getAttribute("src")));
+    check(`[${tag}] Lessons: sharp thumbnails, each lesson's own video`, thumbs.length === 4 && thumbs.every((t) => t.endsWith("/hqdefault.jpg")) && new Set(thumbs).size === 4, JSON.stringify(thumbs));
+    check(`[${tag}] Lessons: level and quiz badges`, await page.getByRole("button", { name: "Play Talking about work" }).getByText("B1").isVisible() && (await page.getByRole("button", { name: "Play Talking about work" }).getByText("Quiz").count()) === 0 && await page.getByRole("button", { name: "Play Pronunciation Practice" }).getByText("Quiz").isVisible());
+    await page.getByRole("button", { name: "B1", exact: true }).click();
+    check(`[${tag}] Lessons: B1 filter shows only B1 lessons`, (await cards.count()) === 1 && await page.getByText("1 lesson", { exact: true }).isVisible());
+    await page.getByRole("button", { name: "B2", exact: true }).click();
+    check(`[${tag}] Lessons: empty level explains itself`, await page.getByText("No B2 lessons yet").isVisible());
+    await page.getByRole("button", { name: "All levels" }).click();
+    check(`[${tag}] Lessons: All levels restores the list`, (await cards.count()) === 4);
+    await snap(page, { path: path.join(outDir, `lessons-${tag}.png`), fullPage: true });
+    // Open a lesson far down the page: the player must appear on screen, not at the top.
+    await page.getByRole("button", { name: "Play Numbers 1–100 in German" }).scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Play Numbers 1–100 in German" }).click();
+    const dlg = page.getByRole("dialog");
+    await dlg.waitFor({ timeout: 5000 });
+    const src = await dlg.locator("iframe").getAttribute("src");
+    check(`[${tag}] Lessons: player opens in a pop-up with the right video (privacy-friendly host)`, src === "https://www.youtube-nocookie.com/embed/HDaH9GWowcE?rel=0&autoplay=1", src);
+    const db = await dlg.boundingBox();
+    check(`[${tag}] Lessons: pop-up is on screen`, !!db && db.y >= 0 && db.y < vp.height / 2 && db.x >= 0 && db.x + db.width <= vp.width + 1, JSON.stringify(db));
+    check(`[${tag}] Lessons: the lesson's quiz loads under the video`, await dlg.getByText("Test question for this lesson?").waitFor({ timeout: 6000 }).then(() => true, () => false));
+    await snap(page, { path: path.join(outDir, `lessons-player-${tag}.png`) });
+    await page.keyboard.press("Escape");
+    check(`[${tag}] Lessons: Esc closes the pop-up and stops the video`, await dlg.waitFor({ state: "detached", timeout: 4000 }).then(() => true, () => false) && (await page.locator('iframe[src*="youtube"]').count()) === 0);
+    await page.getByRole("button", { name: "Play Talking about work" }).click();
+    check(`[${tag}] Lessons: lesson without a quiz shows just the video`, await page.getByRole("dialog").locator("iframe").isVisible() && (await page.getByText("Loading quiz…").count()) === 0);
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    check(`[${tag}] Lessons: the ✕ button closes the pop-up`, await page.getByRole("dialog").waitFor({ state: "detached", timeout: 4000 }).then(() => true, () => false));
+    check(`[${tag}] Lessons: no sideways scroll`, await noHorizontalOverflow(page));
+    check(`[${tag}] Lessons: no writes, no page errors`, state.lessonWrites.length === 0 && errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // M2. Admin manages lessons (Learning tab)
+  {
+    const { ctx, page, state, errors } = await newPage(browser, { viewport: desktop, loggedIn: true, admin: true });
+    await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    await openTab(page, "Learning");
+    const item = (t) => page.getByRole("listitem", { name: `Lesson ${t}` });
+    await item("Pronunciation Practice").waitFor({ timeout: 10000 });
+    check("Admin lessons: all 6 listed, hidden ones marked", (await page.getByRole("listitem", { name: /^Lesson / }).count()) === 6 && await item("At the Restaurant").getByText("Hidden").isVisible() && await item("At the Restaurant").getByText("No video").isVisible());
+    check("Admin lessons: warns which need a video", await page.getByText("2 lessons need a YouTube link before they can be published.").isVisible());
+    check("Admin Learning: quiz bank still there", await page.getByText("Greetings quiz").isVisible());
+    await page.getByRole("button", { name: "Publish At the Restaurant" }).click();
+    check("Admin lessons: cannot publish without a video", await page.getByText("Add a video first").first().waitFor({ timeout: 4000 }).then(() => true, () => false) && state.lessonWrites.length === 0);
+
+    await page.getByRole("button", { name: "Edit Articles: der, die, das" }).click();
+    await page.getByLabel("YouTube link").fill("https://vimeo.com/12345");
+    check("Admin lessons: wrong link flagged while typing", await page.getByText("That doesn't look like a YouTube link.").isVisible());
+    await page.getByLabel("Show on the Lessons page?").click();
+    await page.getByRole("option", { name: "Published (visible)" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    check("Admin lessons: bad link not saved", state.lessonWrites.length === 0);
+    await page.getByLabel("YouTube link").fill("https://www.youtube.com/watch?v=abcdefghij1&t=3s");
+    check("Admin lessons: preview of the pasted video", (await page.getByAltText("Video preview").getAttribute("src")) === "https://i.ytimg.com/vi/abcdefghij1/hqdefault.jpg");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByText("Lesson updated").first().waitFor({ timeout: 5000 }).catch(() => {});
+    const up = state.lessonWrites.find((w) => w.method === "PATCH");
+    check("Admin lessons: fixing a video sends only the id and publishes", !!up && up.body.youtube_id === "abcdefghij1" && up.body.status === "published" && !("assessment_id" in up.body) && up.query.includes("id=eq.L4"), JSON.stringify(up && up.body));
+    check("Admin lessons: fixed lesson now published", await item("Articles: der, die, das").getByText("Published").waitFor({ timeout: 4000 }).then(() => true, () => false) && await page.getByText("1 lesson needs a YouTube link before it can be published.").isVisible());
+
+    await page.getByRole("button", { name: "New lesson" }).first().click();
+    await page.getByLabel("Title").fill("pronunciation PRACTICE");
+    await page.getByLabel("Topic").fill("Alphabet & Pronunciation");
+    await page.getByLabel("YouTube link").fill("https://youtu.be/zyxwvutsrqp");
+    await page.getByRole("button", { name: "Add lesson" }).click();
+    check("Admin lessons: duplicate title explained", await page.getByText("A lesson with this title already exists.").first().waitFor({ timeout: 5000 }).then(() => true, () => false));
+    await page.getByLabel("Title").fill("Modal verbs");
+    await page.getByLabel("Topic").fill("Basic Grammar");
+    await page.getByLabel("Level").click();
+    await page.getByRole("option", { name: "A2–B1" }).click();
+    await page.getByLabel("Show on the Lessons page?").click();
+    await page.getByRole("option", { name: "Hidden" }).click();
+    await page.getByRole("button", { name: "Add lesson" }).click();
+    await page.getByText("Lesson added").first().waitFor({ timeout: 5000 }).catch(() => {});
+    const ins = state.lessonWrites.filter((w) => w.method === "POST").pop();
+    check("Admin lessons: new lesson saved with level, video, order, hidden", !!ins && ins.body.title === "Modal verbs" && ins.body.level === "A2-B1" && ins.body.youtube_id === "zyxwvutsrqp" && ins.body.status === "hidden" && ins.body.sort_order === 80 && !("created_by" in ins.body) && !("assessment_id" in ins.body), JSON.stringify(ins && ins.body));
+    check("Admin lessons: new lesson listed last", (await page.getByRole("listitem", { name: /^Lesson / }).last().getAttribute("aria-label")) === "Lesson Modal verbs");
+
+    const before = state.lessonWrites.length;
+    await page.getByRole("button", { name: "Move Pronunciation Practice up" }).click();
+    await page.waitForTimeout(800);
+    const moves = state.lessonWrites.slice(before);
+    check("Admin lessons: reorder saves only the two swapped lessons", moves.length === 2 && moves.every((w) => w.method === "PATCH" && Object.keys(w.body).join() === "sort_order"), JSON.stringify(moves));
+    check("Admin lessons: new order shown", (await page.getByRole("listitem", { name: /^Lesson / }).first().getAttribute("aria-label")) === "Lesson Pronunciation Practice");
+    await page.getByRole("button", { name: "Hide German Alphabet – Full Guide" }).click();
+    await page.waitForTimeout(600);
+    const hide = state.lessonWrites.pop();
+    check("Admin lessons: hide sends status only", hide.method === "PATCH" && JSON.stringify(hide.body) === '{"status":"hidden"}');
+    await snap(page, { path: path.join(outDir, "admin-lessons.png"), fullPage: true });
+    check("Admin lessons: no deletes, no unmocked calls, no page errors", !state.writes.some((w) => w.includes("DELETE")) && state.unexpected.length === 0 && errors.length === 0, [...state.writes, ...state.unexpected, ...errors].join("; "));
+    await ctx.close();
+  }
+  {
+    const { ctx, page, state, errors } = await newPage(browser, { viewport: mobile, loggedIn: true, admin: true });
+    await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    await openTab(page, "Learning");
+    await page.getByRole("listitem", { name: "Lesson Pronunciation Practice" }).waitFor({ timeout: 10000 });
+    check("[mobile] Admin lessons: fits the screen", await noHorizontalOverflow(page));
+    await page.getByRole("button", { name: "Edit Pronunciation Practice" }).click();
+    const d = await page.getByRole("dialog").boundingBox();
+    check("[mobile] Admin lessons: edit form fits the screen", !!d && d.x >= 0 && d.x + d.width <= 391, JSON.stringify(d));
+    await snap(page, { path: path.join(outDir, "admin-lessons-mobile.png") });
+    check("[mobile] Admin lessons: no page errors", errors.length === 0 && state.unexpected.length === 0, [...errors, ...state.unexpected].join("; "));
+    await ctx.close();
+  }
+
+  // M3. Before the lessons database update: safe fallback
+  {
+    const { ctx, page, errors } = await newPage(browser, { viewport: desktop, loggedIn: false, lessonsMissing: true });
+    await page.goto(`${BASE}/lessons`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /^Play / }).first().waitFor({ timeout: 10000 });
+    const names = await page.getByRole("button", { name: /^Play / }).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    check("No lessons table yet: only the 3 lessons with correct videos", JSON.stringify(names) === JSON.stringify(["Play German Alphabet – Full Guide", "Play Pronunciation Practice", "Play Numbers 1–100 in German"]), JSON.stringify(names));
+    check("No lessons table yet: no page errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await newPage(browser, { viewport: desktop, loggedIn: true, admin: true, lessonsMissing: true });
+    await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
+    await openTab(page, "Learning");
+    check("No lessons table yet: admin sees the set-up notice, quiz bank still works", await page.getByText("Lessons is not set up yet").waitFor({ timeout: 8000 }).then(() => true, () => false) && await page.getByText("Greetings quiz").waitFor({ timeout: 8000 }).then(() => true, () => false));
+    check("No lessons table yet: admin no page errors", errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
   // L. Before the intakes database update: everything behaves as today
   {
     const { ctx, page, state, errors } = await newPage(browser, { viewport: desktop, loggedIn: false, intakesMissing: true });
@@ -737,7 +918,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     const coursesNo = await page.locator("body").innerText();
     check("No intakes yet: Courses page shows no prices at all", !/RWF|150,000|130,000|60,000|SPECIAL OFFER|Special offer/.test(coursesNo) && (await page.getByText("Fees will be announced with the next intake.", { exact: true }).count()) === 4 && (await page.getByRole("region", { name: "Open intake" }).count()) === 0, coursesNo.match(/RWF|150,000|130,000|60,000|SPECIAL OFFER|Special offer/) + "");
     check("No intakes yet: Courses Enroll Now opens Register with the level", (await page.getByRole("link", { name: "Enroll in B2" }).getAttribute("href")) === "/register?level=B2" && (await page.getByRole("link", { name: "Register your interest" }).getAttribute("href")) === "/register");
-    await page.screenshot({ path: path.join(outDir, "courses-no-intake.png"), fullPage: true });
+    await snap(page, { path: path.join(outDir, "courses-no-intake.png"), fullPage: true });
     await page.goto(`${BASE}/register`, { waitUntil: "networkidle" });
     check("No intakes yet: no intake picker", (await page.getByRole("combobox", { name: "Intake" }).count()) === 0);
     await page.getByPlaceholder("Full Name").fill("Test Person");
