@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { CheckCircle, Clock, BookOpen, ArrowRight } from "lucide-react";
+import { CheckCircle, Clock, BookOpen, ArrowRight, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MODE_LABEL, formatIntakeDate, formatRwf, intakeFees, intakeOffersLevel, intakeRegisterPath, useOpenIntakes } from "@/lib/intakes";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -31,7 +32,12 @@ const courses = [
   },
 ];
 
-const Courses = () => (
+const Courses = () => {
+  // The open intake's fees win; the previous fixed prices show only when no intake is open.
+  const { next, ready } = useOpenIntakes();
+  const fees = next ? intakeFees(next) : [];
+  const live = next && fees.length > 0 ? next : null;
+  return (
   <div className="pt-16 min-h-screen">
     <section className="bg-hero-gradient py-24">
       <div className="container mx-auto px-4">
@@ -46,14 +52,41 @@ const Courses = () => (
 
     <section className="py-24 bg-background">
       <div className="container mx-auto px-4">
-        {/* Online option */}
-        <div className="bg-card rounded-xl p-6 shadow-card mb-12 max-w-3xl mx-auto text-center border-2 border-secondary">
-          <p className="font-display text-xl font-bold text-foreground mb-1">📱 Online Classes Available</p>
-          <p className="text-muted-foreground mb-2">Study from anywhere — only <span className="font-bold text-primary">60,000 RWF</span></p>
-          <Link to="/register">
-            <Button className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-semibold">Register for Online</Button>
-          </Link>
-        </div>
+        {!ready ? (
+          // Prices load with the intake: don't flash old prices first.
+          <div className="h-44 rounded-xl bg-muted animate-pulse mb-12 max-w-3xl mx-auto" aria-hidden="true" />
+        ) : live ? (
+          /* Open intake: its dates and fees */
+          <section aria-label="Open intake" className="bg-card rounded-xl p-5 sm:p-6 shadow-card mb-12 max-w-3xl mx-auto text-center border-2 border-secondary">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">Now accepting registrations</p>
+            <p className="font-display text-xl sm:text-2xl font-bold text-foreground mb-2">{live.name}</p>
+            <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground mb-4">
+              <CalendarDays className="w-4 h-4" aria-hidden="true" />
+              <span>{formatIntakeDate(live.starts_on)}{live.ends_on ? ` – ${formatIntakeDate(live.ends_on)}` : ""}</span>
+              {live.registration_closes_on && <span>· Register by {formatIntakeDate(live.registration_closes_on)}</span>}
+            </p>
+            <div className="flex flex-wrap justify-center gap-3 mb-5">
+              {fees.map(([m, f]) => (
+                <div key={m} className="rounded-lg bg-muted px-5 py-3 min-w-[9.5rem]">
+                  <p className="text-xs text-muted-foreground">{MODE_LABEL[m]}</p>
+                  <p className="font-display text-xl font-bold text-primary">{formatRwf(f)}</p>
+                </div>
+              ))}
+            </div>
+            <Button asChild className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-semibold">
+              <Link to={intakeRegisterPath(live.id)}>Register for {live.name}</Link>
+            </Button>
+          </section>
+        ) : (
+          /* No open intake: previous pricing, unchanged */
+          <div className="bg-card rounded-xl p-6 shadow-card mb-12 max-w-3xl mx-auto text-center border-2 border-secondary">
+            <p className="font-display text-xl font-bold text-foreground mb-1">📱 Online Classes Available</p>
+            <p className="text-muted-foreground mb-2">Study from anywhere — only <span className="font-bold text-primary">60,000 RWF</span></p>
+            <Link to="/register">
+              <Button className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-semibold">Register for Online</Button>
+            </Link>
+          </div>
+        )}
 
         <div className="space-y-8">
           {courses.map((course, i) => (
@@ -86,14 +119,43 @@ const Courses = () => (
                   </div>
                 </div>
                 <div className="mt-6 md:mt-0 md:text-right shrink-0">
-                  <p className="text-muted-foreground line-through text-sm">{course.price}</p>
-                  <p className="font-display text-3xl font-bold text-primary mb-1">{course.special}</p>
-                  <p className="text-xs text-muted-foreground mb-4">Special offer</p>
-                  <Link to="/register">
-                    <Button className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold">
-                      Enroll Now <ArrowRight className="w-4 h-4 ml-2" />
-                    </Button>
-                  </Link>
+                  {!ready ? (
+                    <div className="h-28 w-44 md:ml-auto rounded-lg bg-muted animate-pulse" aria-hidden="true" />
+                  ) : live && intakeOffersLevel(live, course.level) ? (
+                    <>
+                      <ul className="space-y-0.5 mb-1" aria-label={`${course.level} fees for ${live.name}`}>
+                        {fees.map(([m, f], k) => (
+                          <li key={m} className={k === 0 ? "font-display text-2xl sm:text-3xl font-bold text-primary" : "text-base font-semibold text-foreground"}>
+                            <span className="text-sm font-normal text-muted-foreground mr-1.5">{MODE_LABEL[m]}</span>{formatRwf(f)}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-xs text-muted-foreground mb-4">{live.name}</p>
+                      <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold">
+                        <Link to={intakeRegisterPath(live.id, course.level)} aria-label={`Enroll in ${course.level} for ${live.name}`}>
+                          Enroll Now <ArrowRight className="w-4 h-4 ml-2" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </>
+                  ) : live ? (
+                    <>
+                      <p className="text-sm text-muted-foreground mb-4 md:max-w-[12rem] md:ml-auto">Not offered in {live.name}. Contact us about the next {course.level} class.</p>
+                      <Button asChild variant="outline" className="font-semibold">
+                        <Link to="/contact">Contact us</Link>
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-muted-foreground line-through text-sm">{course.price}</p>
+                      <p className="font-display text-3xl font-bold text-primary mb-1">{course.special}</p>
+                      <p className="text-xs text-muted-foreground mb-4">Special offer</p>
+                      <Link to="/register">
+                        <Button className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold">
+                          Enroll Now <ArrowRight className="w-4 h-4 ml-2" />
+                        </Button>
+                      </Link>
+                    </>
+                  )}
                 </div>
               </div>
             </motion.div>
@@ -102,6 +164,7 @@ const Courses = () => (
       </div>
     </section>
   </div>
-);
+  );
+};
 
 export default Courses;

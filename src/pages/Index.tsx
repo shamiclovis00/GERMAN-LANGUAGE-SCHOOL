@@ -4,7 +4,7 @@ import { GraduationCap, Users, Clock, BookOpen, ArrowRight, Star, MapPin, CheckC
 import { Button } from "@/components/ui/button";
 import heroImg from "@/assets/hero-classroom.jpg";
 import { upcomingIntake } from "@/config/site";
-import { MODE_LABEL, formatIntakeDate, formatRwf, intakeFees, intakeRegisterPath, useOpenIntakes } from "@/lib/intakes";
+import { MODE_LABEL, formatIntakeDate, formatRwf, intakeFees, intakeOffersLevel, intakeRegisterPath, useOpenIntakes } from "@/lib/intakes";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -22,7 +22,10 @@ const courses = [
 ];
 
 const Index = () => {
-  const { next } = useOpenIntakes();
+  const { next, ready: pricesReady } = useOpenIntakes();
+  // Open intake with fees: its prices replace the previous fixed ones everywhere on this page.
+  const liveIntake = next && intakeFees(next).length > 0 ? next : null;
+  const minFee = liveIntake ? Math.min(...intakeFees(liveIntake).map(([, f]) => f)) : 0;
   // The admin's open intake wins; the old fixed date in config is only a fallback.
   const intake = next ? formatIntakeDate(next.starts_on) : upcomingIntake();
   return (
@@ -141,7 +144,10 @@ const Index = () => {
       <section className="bg-gold-gradient py-4">
         <div className="container mx-auto px-4 flex flex-wrap items-center justify-center gap-4 text-secondary-foreground">
           <Star className="w-5 h-5" />
-          {next && intakeFees(next).length > 0 ? (
+          {!pricesReady ? (
+            // Prices load with the intake: don't flash old prices first.
+            <span className="h-7 w-72 max-w-[60vw] rounded bg-black/10 animate-pulse" aria-hidden="true" />
+          ) : next && intakeFees(next).length > 0 ? (
             // Fees the admin set for the open intake replace the fixed offer text.
             <>
               <span className="font-bold text-lg">{next.name}</span>
@@ -158,11 +164,9 @@ const Index = () => {
               <span className="text-sm font-medium">Online Classes: 60,000 RWF</span>
             </>
           )}
-          <Link to="/register">
-            <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 ml-4 font-semibold">
-              Enroll Now
-            </Button>
-          </Link>
+          <Button asChild size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 ml-4 font-semibold">
+            <Link to={liveIntake ? intakeRegisterPath(liveIntake.id) : "/register"}>Enroll Now</Link>
+          </Button>
         </div>
       </section>
 
@@ -227,15 +231,26 @@ const Index = () => {
                 <div className="p-6">
                   <div className="flex items-center justify-between mb-4">
                     <span className={`${course.color} text-white text-xs font-bold px-3 py-1 rounded-full`}>{course.level}</span>
-                    <span className="text-sm font-semibold text-primary">{course.price}</span>
+                    <span className="text-sm font-semibold text-primary">
+                      {!pricesReady ? (
+                        <span className="inline-block h-4 w-20 rounded bg-muted animate-pulse align-middle" aria-hidden="true" />
+                      ) : liveIntake ? (
+                        intakeOffersLevel(liveIntake, course.level) ? `from ${formatRwf(minFee)}` : "Not this intake"
+                      ) : (
+                        course.price
+                      )}
+                    </span>
                   </div>
                   <h3 className="font-display text-xl font-bold text-foreground mb-2">{course.title}</h3>
                   <p className="text-muted-foreground text-sm mb-6">{course.desc}</p>
-                  <Link to="/register">
-                    <Button className="w-full font-semibold" size="sm">
-                      Enroll Now
-                    </Button>
-                  </Link>
+                  <Button asChild className="w-full font-semibold" size="sm">
+                    <Link
+                      to={liveIntake && intakeOffersLevel(liveIntake, course.level) ? intakeRegisterPath(liveIntake.id, course.level) : liveIntake ? "/contact" : "/register"}
+                      aria-label={`Enroll in ${course.level} ${course.title}`}
+                    >
+                      {liveIntake && !intakeOffersLevel(liveIntake, course.level) ? "Contact us" : "Enroll Now"}
+                    </Link>
+                  </Button>
                 </div>
               </motion.div>
             ))}
