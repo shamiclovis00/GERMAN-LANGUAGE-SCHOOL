@@ -840,6 +840,26 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Admin lessons: fixing a video sends only the id and publishes", !!up && up.body.youtube_id === "abcdefghij1" && up.body.status === "published" && !("assessment_id" in up.body) && up.query.includes("id=eq.L4"), JSON.stringify(up && up.body));
     check("Admin lessons: fixed lesson now published", await item("Articles: der, die, das").getByText("Published").waitFor({ timeout: 4000 }).then(() => true, () => false) && await page.getByText("1 lesson needs a YouTube link before it can be published.").isVisible());
 
+    // What the owner did: open a hidden lesson, paste a link, save — it must be published.
+    await page.getByRole("button", { name: "Edit At the Restaurant" }).click();
+    check("Admin lessons: hidden lesson's form starts at Hidden", /Hidden/.test(await page.getByLabel("Show on the Lessons page?").innerText()));
+    await page.getByLabel("YouTube link").fill("https://youtu.be/restaurant1");
+    check("Admin lessons: pasting a video switches it to Published", /Published/.test(await page.getByLabel("Show on the Lessons page?").innerText()));
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByText("Lesson updated").first().waitFor({ timeout: 5000 }).catch(() => {});
+    const r1 = state.lessonWrites.filter((w) => w.method === "PATCH").pop();
+    check("Admin lessons: saved with video AND published", !!r1 && r1.body.youtube_id === "restaurant1" && r1.body.status === "published" && r1.query.includes("id=eq.L6"), JSON.stringify(r1 && r1.body));
+    // If the admin deliberately chooses Hidden, a pasted link must not override that.
+    await page.getByRole("button", { name: "Edit Talking about work" }).click();
+    await page.getByLabel("Show on the Lessons page?").click();
+    await page.getByRole("option", { name: "Hidden" }).click();
+    await page.getByLabel("YouTube link").fill("https://youtu.be/worktalk001");
+    check("Admin lessons: an explicit Hidden choice is respected", /Hidden/.test(await page.getByLabel("Show on the Lessons page?").innerText()));
+    await page.getByRole("button", { name: "Save changes" }).click();
+    check("Admin lessons: saved-hidden message says how to show it", await page.getByText("Talking about work is saved but hidden from visitors. Click Publish to show it.").first().waitFor({ timeout: 5000 }).then(() => true, () => false));
+    await page.getByRole("button", { name: "Publish Talking about work" }).click();
+    await page.getByText("Lesson published").first().waitFor({ timeout: 5000 }).catch(() => {});
+
     await page.getByRole("button", { name: "New lesson" }).first().click();
     await page.getByLabel("Title").fill("pronunciation PRACTICE");
     await page.getByLabel("Topic").fill("Alphabet & Pronunciation");
