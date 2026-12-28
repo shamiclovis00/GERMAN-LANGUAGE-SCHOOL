@@ -11,29 +11,29 @@ const fadeUp = {
 
 const courses = [
   {
-    level: "A1", title: "Beginner", duration: "3 months", price: "150,000 RWF", special: "130,000 RWF",
+    level: "A1", title: "Beginner", duration: "3 months",
     color: "bg-emerald-500", borderColor: "border-emerald-500",
     topics: ["German alphabet & pronunciation", "Basic greetings & introductions", "Numbers, colors, and days", "Simple sentence construction", "Everyday vocabulary (food, family, weather)"],
   },
   {
-    level: "A2", title: "Elementary", duration: "3 months", price: "150,000 RWF", special: "130,000 RWF",
+    level: "A2", title: "Elementary", duration: "3 months",
     color: "bg-blue-500", borderColor: "border-blue-500",
     topics: ["Extended vocabulary & expressions", "Past tense and future tense", "Shopping, travel & directions", "Simple written communication", "Listening comprehension exercises"],
   },
   {
-    level: "B1", title: "Intermediate", duration: "3 months", price: "150,000 RWF", special: "130,000 RWF",
+    level: "B1", title: "Intermediate", duration: "3 months",
     color: "bg-amber-500", borderColor: "border-amber-500",
     topics: ["Complex grammar structures", "Express opinions & arguments", "Work & education topics", "Reading comprehension", "Goethe B1 exam preparation"],
   },
   {
-    level: "B2", title: "Upper Intermediate", duration: "3 months", price: "150,000 RWF", special: "130,000 RWF",
+    level: "B2", title: "Upper Intermediate", duration: "3 months",
     color: "bg-red-500", borderColor: "border-red-500",
     topics: ["Advanced grammar & idioms", "Fluent conversation practice", "Academic & professional writing", "Complex text analysis", "Goethe B2 exam preparation"],
   },
 ];
 
 const Courses = () => {
-  // The open intake's fees win; the previous fixed prices show only when no intake is open.
+  // Fees come only from the admin's open intake; with none open, no prices are shown.
   const { next, ready } = useOpenIntakes();
   const fees = next ? intakeFees(next) : [];
   const live = next && fees.length > 0 ? next : null;
@@ -78,14 +78,14 @@ const Courses = () => {
             </Button>
           </section>
         ) : (
-          /* No open intake: previous pricing, unchanged */
-          <div className="bg-card rounded-xl p-6 shadow-card mb-12 max-w-3xl mx-auto text-center border-2 border-secondary">
-            <p className="font-display text-xl font-bold text-foreground mb-1">📱 Online Classes Available</p>
-            <p className="text-muted-foreground mb-2">Study from anywhere — only <span className="font-bold text-primary">60,000 RWF</span></p>
-            <Link to="/register">
-              <Button className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-semibold">Register for Online</Button>
-            </Link>
-          </div>
+          /* No open intake: no prices */
+          <section aria-label="Fees and registration" className="bg-card rounded-xl p-5 sm:p-6 shadow-card mb-12 max-w-3xl mx-auto text-center border-2 border-secondary">
+            <p className="font-display text-xl font-bold text-foreground mb-1">In-person and online classes</p>
+            <p className="text-muted-foreground mb-4">Fees will be announced with the next intake. Register now and we will contact you.</p>
+            <Button asChild className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-semibold">
+              <Link to="/register">Register your interest</Link>
+            </Button>
+          </section>
         )}
 
         <div className="space-y-8">
@@ -146,14 +146,12 @@ const Courses = () => {
                     </>
                   ) : (
                     <>
-                      <p className="text-muted-foreground line-through text-sm">{course.price}</p>
-                      <p className="font-display text-3xl font-bold text-primary mb-1">{course.special}</p>
-                      <p className="text-xs text-muted-foreground mb-4">Special offer</p>
-                      <Link to="/register">
-                        <Button className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold">
-                          Enroll Now <ArrowRight className="w-4 h-4 ml-2" />
-                        </Button>
-                      </Link>
+                      <p className="text-sm text-muted-foreground mb-4 md:max-w-[12rem] md:ml-auto">Fees will be announced with the next intake.</p>
+                      <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold">
+                        <Link to={`/register?level=${course.level}`} aria-label={`Enroll in ${course.level}`}>
+                          Enroll Now <ArrowRight className="w-4 h-4 ml-2" aria-hidden="true" />
+                        </Link>
+                      </Button>
                     </>
                   )}
                 </div>
