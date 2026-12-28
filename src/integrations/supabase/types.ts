@@ -216,6 +216,61 @@ export type Database = {
         }
         Relationships: []
       }
+      intakes: {
+        Row: {
+          class_modes: string[]
+          created_at: string
+          created_by: string | null
+          fee_hybrid: number | null
+          fee_inperson: number | null
+          fee_online: number | null
+          id: string
+          levels: string[]
+          name: string
+          notes: string | null
+          public_note: string | null
+          registration_closes_on: string | null
+          starts_on: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_modes?: string[]
+          created_at?: string
+          created_by?: string | null
+          fee_hybrid?: number | null
+          fee_inperson?: number | null
+          fee_online?: number | null
+          id?: string
+          levels?: string[]
+          name: string
+          notes?: string | null
+          public_note?: string | null
+          registration_closes_on?: string | null
+          starts_on: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          class_modes?: string[]
+          created_at?: string
+          created_by?: string | null
+          fee_hybrid?: number | null
+          fee_inperson?: number | null
+          fee_online?: number | null
+          id?: string
+          levels?: string[]
+          name?: string
+          notes?: string | null
+          public_note?: string | null
+          registration_closes_on?: string | null
+          starts_on?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string | null
@@ -294,6 +349,7 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          intake_id: string | null
           level: string
           phone: string
           preferred_time: string
@@ -309,6 +365,7 @@ export type Database = {
           email: string
           full_name: string
           id?: string
+          intake_id?: string | null
           level: string
           phone: string
           preferred_time: string
@@ -323,6 +380,7 @@ export type Database = {
           email?: string
           full_name?: string
           id?: string
+          intake_id?: string | null
           level?: string
           phone?: string
           preferred_time?: string
@@ -368,6 +426,14 @@ export type Database = {
       my_classes: {
         Args: Record<PropertyKey, never>
         Returns: { id: string; name: string; level: string; class_mode: string; meeting_days: number[]; start_time: string | null; end_time: string | null; starts_on: string | null; ends_on: string | null; location: string | null; status: string }[]
+      }
+      intake_is_open: {
+        Args: { _intake: string }
+        Returns: boolean
+      }
+      open_intakes: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; name: string; starts_on: string; registration_closes_on: string | null; levels: string[]; class_modes: string[]; fee_inperson: number | null; fee_online: number | null; fee_hybrid: number | null; public_note: string | null }[]
       }
       mark_conversation_read: {
         Args: { _student: string }

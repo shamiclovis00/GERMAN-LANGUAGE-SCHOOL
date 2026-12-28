@@ -4,6 +4,7 @@ import { GraduationCap, Users, Clock, BookOpen, ArrowRight, Star, MapPin, CheckC
 import { Button } from "@/components/ui/button";
 import heroImg from "@/assets/hero-classroom.jpg";
 import { upcomingIntake } from "@/config/site";
+import { MODE_LABEL, formatIntakeDate, formatRwf, intakeFees, useOpenIntakes } from "@/lib/intakes";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -21,7 +22,9 @@ const courses = [
 ];
 
 const Index = () => {
-  const intake = upcomingIntake();
+  const { next } = useOpenIntakes();
+  // The admin's open intake wins; the old fixed date in config is only a fallback.
+  const intake = next ? formatIntakeDate(next.starts_on) : upcomingIntake();
   return (
     <div className="min-h-screen">
       {/* Hero */}
@@ -122,10 +125,23 @@ const Index = () => {
       <section className="bg-gold-gradient py-4">
         <div className="container mx-auto px-4 flex flex-wrap items-center justify-center gap-4 text-secondary-foreground">
           <Star className="w-5 h-5" />
-          <span className="font-bold text-lg">SPECIAL OFFER: 130,000 RWF</span>
-          <span className="text-sm opacity-80">(Regular: 150,000 RWF)</span>
-          <span className="mx-2">•</span>
-          <span className="text-sm font-medium">Online Classes: 60,000 RWF</span>
+          {next && intakeFees(next).length > 0 ? (
+            // Fees the admin set for the open intake replace the fixed offer text.
+            <>
+              <span className="font-bold text-lg">{next.name}</span>
+              <span className="mx-1">•</span>
+              {intakeFees(next).map(([m, f], k) => (
+                <span key={m} className={k === 0 ? "font-bold text-lg" : "text-sm font-medium"}>{MODE_LABEL[m]}: {formatRwf(f)}</span>
+              ))}
+            </>
+          ) : (
+            <>
+              <span className="font-bold text-lg">SPECIAL OFFER: 130,000 RWF</span>
+              <span className="text-sm opacity-80">(Regular: 150,000 RWF)</span>
+              <span className="mx-2">•</span>
+              <span className="text-sm font-medium">Online Classes: 60,000 RWF</span>
+            </>
+          )}
           <Link to="/register">
             <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 ml-4 font-semibold">
               Enroll Now

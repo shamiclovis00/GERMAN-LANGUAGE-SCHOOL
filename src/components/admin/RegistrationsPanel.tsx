@@ -31,6 +31,7 @@ export default function RegistrationsPanel() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<string>("all");
   const [names, setNames] = useState<Record<string, string>>({});
+  const [intakeNames, setIntakeNames] = useState<Record<string, string>>({});
 
   const fetchRegistrations = useCallback(async () => {
     setLoading(true);
@@ -50,6 +51,9 @@ export default function RegistrationsPanel() {
         const { data: people } = await supabase.from("profiles").select("id, full_name").in("id", ids);
         setNames(Object.fromEntries((people ?? []).map((p) => [p.id, p.full_name || "Admin"])));
       }
+      // Intake names (only once the intakes feature exists; otherwise this quietly returns nothing).
+      const { data: ints } = await supabase.from("intakes").select("id, name");
+      setIntakeNames(Object.fromEntries((ints ?? []).map((i) => [i.id, i.name])));
     }
     setLoading(false);
   }, []);
@@ -189,6 +193,7 @@ export default function RegistrationsPanel() {
                   <span className="rounded-full bg-muted px-2.5 py-1 font-medium text-foreground">{r.level}</span>
                   <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">{timeLabel[r.preferred_time] ?? r.preferred_time}</span>
                   <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">{modeLabel[r.class_mode] ?? r.class_mode}</span>
+                  {r.intake_id && intakeNames[r.intake_id] && <span className="rounded-full bg-secondary/20 px-2.5 py-1 text-foreground">{intakeNames[r.intake_id]}</span>}
                 </div>
                 {statusPicker(r, "w-full")}
               </li>
@@ -221,7 +226,10 @@ export default function RegistrationsPanel() {
                     <a href={`mailto:${r.email}`} className="block text-primary hover:underline">{r.email}</a>
                     <a href={`tel:${r.phone}`} className="block text-muted-foreground hover:text-foreground">{r.phone}</a>
                   </TableCell>
-                  <TableCell>{r.level}</TableCell>
+                  <TableCell>
+                    {r.level}
+                    {r.intake_id && intakeNames[r.intake_id] && <span className="block text-xs text-muted-foreground">{intakeNames[r.intake_id]}</span>}
+                  </TableCell>
                   <TableCell>{timeLabel[r.preferred_time] ?? r.preferred_time}</TableCell>
                   <TableCell>{modeLabel[r.class_mode] ?? r.class_mode}</TableCell>
                   <TableCell>{statusBadge(r)}</TableCell>
