@@ -274,6 +274,48 @@ export type Database = {
         }
         Relationships: []
       }
+      lessons: {
+        Row: {
+          id: string
+          title: string
+          topic: string
+          level: string
+          youtube_id: string | null
+          assessment_id: string | null
+          status: string
+          sort_order: number
+          created_at: string
+          created_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          topic: string
+          level: string
+          youtube_id?: string | null
+          assessment_id?: string | null
+          status?: string
+          sort_order?: number
+          created_at?: string
+          created_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          topic?: string
+          level?: string
+          youtube_id?: string | null
+          assessment_id?: string | null
+          status?: string
+          sort_order?: number
+          created_at?: string
+          created_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string | null

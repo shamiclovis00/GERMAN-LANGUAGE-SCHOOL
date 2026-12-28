@@ -10,6 +10,7 @@ import CertificatesPanel from "@/components/admin/CertificatesPanel";
 import ChatPanel from "@/components/admin/ChatPanel";
 import OverviewPanel from "@/components/admin/OverviewPanel";
 import LearningPanel from "@/components/admin/LearningPanel";
+import LessonsPanel from "@/components/admin/LessonsPanel";
 import ReportsPanel from "@/components/admin/ReportsPanel";
 import ClassesPanel from "@/components/admin/ClassesPanel";
 import AttendancePanel from "@/components/admin/AttendancePanel";
@@ -88,7 +89,10 @@ export default function AdminDashboard() {
               <AttendancePanel onChanged={refreshOverview} />
             </TabsContent>
             <TabsContent value="learning">
-              <LearningPanel />
+              <div className="space-y-10">
+                <LessonsPanel />
+                <LearningPanel />
+              </div>
             </TabsContent>
             <TabsContent value="certificates">
               <CertificatesPanel reloadKey={certReload} />
