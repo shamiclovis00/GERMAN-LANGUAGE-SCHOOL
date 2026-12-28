@@ -63,6 +63,7 @@ const sampleAttendance = () => [1, 2, 3].flatMap((d) => [
 
 const sampleIntakes = () => [
   { id: "i1", name: "January 2027 intake", starts_on: kigaliDay(15), registration_closes_on: kigaliDay(10), ends_on: kigaliDay(105), levels: ["A1", "A2"], class_modes: ["inperson", "online"], fee_inperson: 130000, fee_online: 60000, fee_hybrid: null, status: "open", public_note: "Classes start Monday at 8:00", notes: "private: room booking" },
+  { id: "i3", name: "May 2027 intake", starts_on: kigaliDay(140), registration_closes_on: kigaliDay(130), ends_on: kigaliDay(230), levels: [], class_modes: ["online"], fee_inperson: null, fee_online: 70000, fee_hybrid: null, status: "open", public_note: null, notes: null },
   { id: "i2", name: "March 2027 (draft)", starts_on: kigaliDay(80), registration_closes_on: null, levels: [], class_modes: [], fee_inperson: null, fee_online: null, fee_hybrid: null, status: "draft", public_note: null, notes: null },
 ];
 
@@ -572,7 +573,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     await page.getByRole("option", { name: "Closed" }).click();
     await page.getByText("Intake closed").first().waitFor({ timeout: 5000 }).catch(() => {});
     check("Intakes: closing sends status only", state.intakeWrites.some((w) => w.method === "PATCH" && w.body.status === "closed" && Object.keys(w.body).length === 1));
-    check("Intakes: after closing, nothing announced", await page.getByText(/No intake is announced on the website/).waitFor({ timeout: 4000 }).then(() => true, () => false));
+    check("Intakes: after closing, the next open intake is announced", await page.getByText("On the website now: May 2027 intake.").waitFor({ timeout: 4000 }).then(() => true, () => false));
 
     await openTab(page, "Admissions");
     check("Admissions: registration shows its intake", await page.getByRole("row").filter({ hasText: "Aline Uwase" }).getByText("January 2027 intake").waitFor({ timeout: 6000 }).then(() => true, () => false));
@@ -588,7 +589,16 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     const banner = page.getByRole("region", { name: "Next intake" });
     const shown = await banner.waitFor({ timeout: 10000 }).then(() => true, () => false);
     check(`[${tag}] floating banner shows the open intake`, shown && /January 2027 intake/.test(await banner.innerText()));
-    if (tag === "desktop") check("[desktop] banner shows fees", /In-person 130,000 RWF · Online 60,000 RWF/.test(await banner.innerText()), await banner.innerText());
+    const bannerText = await banner.innerText();
+    check(`[${tag}] banner runs the intake name, dates, fees and deadline`, ["Now accepting registrations", "January 2027 intake:", "In-person 130,000 RWF", "Online 60,000 RWF", "Register by"].every((w) => bannerText.includes(w)), bannerText);
+    const anim = await banner.locator(".gls-ticker").evaluate((el) => getComputedStyle(el).animationName);
+    check(`[${tag}] banner text is running (animated)`, anim === "gls-ticker", anim);
+    check(`[${tag}] banner Register goes to this intake`, (await banner.getByRole("link", { name: "Register for January 2027 intake" }).getAttribute("href")) === "/register?intake=i1");
+    const pill = page.getByRole("link", { name: /Now accepting registrations · next intake starts .* Register/ });
+    check(`[${tag}] hero pill is a link to this intake`, (await pill.getAttribute("href")) === "/register?intake=i1");
+    const y1 = (await pill.boundingBox()).y; await page.waitForTimeout(900); const y2 = (await pill.boundingBox()).y;
+    check(`[${tag}] hero pill floats (moves)`, Math.abs(y1 - y2) > 0.3, `${y1} -> ${y2}`);
+    check(`[${tag}] hero 'Register for Next Intake' goes to this intake`, (await page.getByRole("link", { name: "Register for Next Intake" }).getAttribute("href")) === "/register?intake=i1");
     const bb = await banner.locator("> div").boundingBox();
     const nav = await page.locator("nav").first().boundingBox();
     check(`[${tag}] banner floats just below the header, on screen`, !!bb && !!nav && bb.y >= nav.y + nav.height - 1 && bb.y < nav.y + nav.height + 20 && bb.x >= 0 && bb.x + bb.width <= vp.width + 1, JSON.stringify({ bb, nav }));
@@ -602,6 +612,10 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check(`[${tag}] homepage hero uses the intake date`, heroIntake.includes(new Date(`${kigaliDay(15)}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })), heroIntake);
     await banner.getByRole("button", { name: "Hide intake announcement" }).click();
     check(`[${tag}] banner can be dismissed`, (await banner.count()) === 0);
+    await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("link", { name: /Now accepting registrations/ }).click({ force: true });
+    await page.waitForURL(/\/register\?intake=i1$/, { timeout: 5000 }).catch(() => {});
+    check(`[${tag}] clicking the hero pill opens Register with the intake chosen`, /January 2027 intake/.test(await page.getByRole("combobox", { name: "Intake" }).innerText().catch(() => "")), page.url());
     await page.goto(`${BASE}/about`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(800);
     check(`[${tag}] dismissed banner stays hidden on other pages`, (await page.getByRole("region", { name: "Next intake" }).count()) === 0);
@@ -632,6 +646,30 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
       check("Register: registration names the chosen intake", !!sent && sent.intake_id === "i1" && sent.level === "A2" && sent.class_mode === "online" && !("status" in sent), JSON.stringify(sent));
     }
     check(`[${tag}] public intake pages: no page errors, no intake writes`, errors.length === 0 && state.intakeWrites.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
+  // K2. Link to a specific intake, and reduced motion
+  {
+    const { ctx, page, errors } = await newPage(browser, { viewport: desktop, loggedIn: false });
+    await page.goto(`${BASE}/register?intake=i3`, { waitUntil: "domcontentloaded" });
+    const sel = page.getByRole("combobox", { name: "Intake" });
+    await sel.waitFor({ timeout: 10000 });
+    check("Register ?intake=… preselects that intake", /May 2027 intake/.test(await sel.innerText()), await sel.innerText());
+    await page.goto(`${BASE}/register?intake=not-a-real-id`, { waitUntil: "domcontentloaded" });
+    await sel.waitFor({ timeout: 10000 });
+    check("Register with an unknown intake link falls back to the next intake", /January 2027 intake/.test(await sel.innerText()));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+    const banner = page.getByRole("region", { name: "Next intake" });
+    await banner.waitFor({ timeout: 10000 });
+    const anim = await banner.locator(".gls-ticker").evaluate((el) => getComputedStyle(el).animationName);
+    check("Reduced motion: ticker stands still, no duplicate text", anim === "none" && !(await banner.locator(".gls-ticker-copy").isVisible()), anim);
+    const pill = page.getByRole("link", { name: /Now accepting registrations/ });
+    await page.waitForTimeout(1200);
+    const y1 = (await pill.boundingBox()).y; await page.waitForTimeout(900); const y2 = (await pill.boundingBox()).y;
+    check("Reduced motion: hero pill does not float", Math.abs(y1 - y2) < 0.3, `${y1} -> ${y2}`);
+    check("Intake links: no page errors", errors.length === 0, errors.join("; "));
     await ctx.close();
   }
 
