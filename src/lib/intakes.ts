@@ -20,7 +20,11 @@ export interface PublicIntake {
 export const MODE_LABEL: Record<string, string> = { inperson: "In-person", online: "Online", hybrid: "Hybrid" };
 
 /** Register page with this intake already chosen. */
-export const intakeRegisterPath = (id: string) => `/register?intake=${encodeURIComponent(id)}`;
+export const intakeRegisterPath = (id: string, level?: string) =>
+  `/register?intake=${encodeURIComponent(id)}${level ? `&level=${encodeURIComponent(level)}` : ""}`;
+
+/** Does this intake offer the level? (No levels listed = all levels.) */
+export const intakeOffersLevel = (i: PublicIntake, level: string) => i.levels.length === 0 || i.levels.includes(level);
 
 /** 130000 -> "130,000 RWF" */
 export const formatRwf = (n: number | null | undefined) => (n === null || n === undefined ? "" : `${n.toLocaleString("en-US")} RWF`);
@@ -45,7 +49,13 @@ let cache: Promise<PublicIntake[] | null> | null = null;
 /** Open intakes, or null when the intakes feature isn't set up in the database yet. */
 export function fetchOpenIntakes(): Promise<PublicIntake[] | null> {
   if (!cache) {
-    cache = Promise.resolve(supabase.rpc("open_intakes")).then(({ data, error }) => (error ? null : ((data as PublicIntake[]) ?? [])));
+    const request = Promise.resolve(supabase.rpc("open_intakes")).then(
+      ({ data, error }) => (error ? null : ((data as PublicIntake[]) ?? [])),
+      () => null,
+    );
+    // Never keep prices hidden for long: after 6 s, fall back as if intakes weren't set up.
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000));
+    cache = Promise.race([request, timeout]);
   }
   return cache;
 }

@@ -31,10 +31,13 @@ const Register = () => {
   const fee = (m: "inperson" | "online" | "hybrid") => (chosen ? chosen[`fee_${m}` as const] : null);
   const offers = (m: string) => !chosen || chosen.class_modes.length === 0 || chosen.class_modes.includes(m);
   const levelOffered = (l: string) => !chosen || chosen.levels.length === 0 || chosen.levels.includes(l);
+  // ?level=A1 (from a course's Enroll Now) preselects that level, if offered.
+  const linkedLevel = params.get("level");
+  const level = form.level || (linkedLevel && ["A1", "A2", "B1", "B2"].includes(linkedLevel) && levelOffered(linkedLevel) ? linkedLevel : "");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.level || !form.time || !form.mode) {
+    if (!level || !form.time || !form.mode) {
       toast({ title: "Please complete the form", description: "Choose a level, a preferred schedule and a class mode.", variant: "destructive" });
       return;
     }
@@ -44,7 +47,7 @@ const Register = () => {
       full_name: form.name,
       phone: form.phone,
       email: form.email,
-      level: form.level,
+      level,
       preferred_time: form.time,
       class_mode: form.mode,
       // Only sent when the intakes feature is live (otherwise the column may not exist yet).
@@ -61,7 +64,7 @@ const Register = () => {
             full_name: form.name,
             email: form.email,
             phone: form.phone,
-            level: form.level,
+            level,
             preferred_time: form.time,
             class_mode: form.mode,
           },
@@ -131,7 +134,7 @@ const Register = () => {
                 </div>
               )}
 
-              <Select onValueChange={(v) => setForm({ ...form, level: v })} required>
+              <Select value={level} onValueChange={(v) => setForm({ ...form, level: v })} required>
                 <SelectTrigger><SelectValue placeholder="Select Level" /></SelectTrigger>
                 <SelectContent>
                   {[["A1", "Beginner"], ["A2", "Elementary"], ["B1", "Intermediate"], ["B2", "Upper Intermediate"]].filter(([l]) => levelOffered(l)).map(([l, n]) => (

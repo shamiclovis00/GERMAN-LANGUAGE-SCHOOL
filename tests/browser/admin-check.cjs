@@ -673,12 +673,66 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     await ctx.close();
   }
 
+  // K3a. Old prices never flash while the intake loads (slow network)
+  {
+    const { ctx, page } = await newPage(browser, { viewport: desktop, loggedIn: false });
+    await page.route("**/rest/v1/rpc/open_intakes", async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.fallback(); });
+    await page.addInitScript(() => { window.__sawOld = false; new MutationObserver(() => { if (document.body && /150,000|SPECIAL OFFER|Special offer/.test(document.body.innerText)) window.__sawOld = true; }).observe(document, { subtree: true, childList: true, characterData: true }); });
+    await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.getByText("from 60,000 RWF").first().waitFor({ timeout: 10000 });
+    const homeFlash = await page.evaluate(() => window.__sawOld);
+    await page.goto(`${BASE}/courses`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("region", { name: "Open intake" }).waitFor({ timeout: 10000 });
+    check("Slow network: old prices never flash before the intake fees (home + courses)", homeFlash === false && (await page.evaluate(() => window.__sawOld)) === false, String(homeFlash));
+    await ctx.close();
+  }
+
+  // K3. Prices consistent with the open intake (Courses page, homepage, Enroll Now)
+  for (const vp of [desktop, mobile]) {
+    const tag = vp === desktop ? "desktop" : "mobile";
+    const { ctx, page, errors } = await newPage(browser, { viewport: vp, loggedIn: false });
+    await page.goto(`${BASE}/courses`, { waitUntil: "domcontentloaded" });
+    const box = page.getByRole("region", { name: "Open intake" });
+    await box.waitFor({ timeout: 10000 });
+    const boxText = await box.innerText();
+    check(`[${tag}] Courses: open intake box with dates, deadline and both fees`, ["January 2027 intake", "Register by", "In-person", "130,000 RWF", "Online", "60,000 RWF"].every((w) => boxText.includes(w)), boxText);
+    check(`[${tag}] Courses: box button opens this intake`, (await box.getByRole("link", { name: "Register for January 2027 intake" }).getAttribute("href")) === "/register?intake=i1");
+    const body = await page.locator("main, body").first().innerText();
+    check(`[${tag}] Courses: no old fixed prices while an intake is open`, !body.includes("150,000") && !body.includes("Special offer"), "");
+    const a1 = page.getByRole("list", { name: "A1 fees for January 2027 intake" });
+    check(`[${tag}] Courses: A1 card shows the intake fees`, /In-person\s*130,000 RWF/.test(await a1.innerText()) && /Online\s*60,000 RWF/.test(await a1.innerText()), await a1.innerText());
+    check(`[${tag}] Courses: Enroll Now opens this intake with the level`, (await page.getByRole("link", { name: "Enroll in A2 for January 2027 intake" }).getAttribute("href")) === "/register?intake=i1&level=A2");
+    check(`[${tag}] Courses: level not in the intake says so (no price)`, await page.getByText("Not offered in January 2027 intake. Contact us about the next B1 class.").isVisible());
+    check(`[${tag}] Courses: no sideways scroll`, await noHorizontalOverflow(page));
+    await page.screenshot({ path: path.join(outDir, `courses-intake-${tag}.png`), fullPage: true });
+    if (tag === "desktop") {
+      await page.getByRole("link", { name: "Enroll in A2 for January 2027 intake" }).click();
+      await page.waitForURL(/\/register\?intake=i1&level=A2$/, { timeout: 5000 }).catch(() => {});
+      const sels = page.getByRole("combobox");
+      await page.getByRole("combobox", { name: "Intake" }).waitFor({ timeout: 10000 });
+      const texts = await sels.allInnerTexts();
+      check("Courses Enroll Now: Register opens with intake and level chosen", texts.some((t) => /January 2027 intake/.test(t)) && texts.some((t) => /^A2/.test(t.trim())), JSON.stringify(texts));
+    }
+    await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.getByText("from 60,000 RWF").first().waitFor({ timeout: 10000 }).catch(() => {});
+    const home = await page.locator("body").innerText();
+    check(`[${tag}] Homepage: no old fixed prices while an intake is open`, !home.includes("150,000") && !home.includes("SPECIAL OFFER"));
+    check(`[${tag}] Homepage course cards: 'from' the lowest intake fee`, (await page.getByText("from 60,000 RWF").count()) === 2 && (await page.getByText("Not this intake").count()) === 2);
+    check(`[${tag}] Homepage course Enroll Now opens this intake with the level`, (await page.getByRole("link", { name: "Enroll in A1 Beginner" }).getAttribute("href")) === "/register?intake=i1&level=A1");
+    check(`[${tag}] Homepage yellow strip Enroll Now opens this intake`, (await page.getByRole("link", { name: "Enroll Now", exact: true }).getAttribute("href")) === "/register?intake=i1");
+    check(`[${tag}] Courses/homepage prices: no page errors`, errors.length === 0, errors.join("; "));
+    await ctx.close();
+  }
+
   // L. Before the intakes database update: everything behaves as today
   {
     const { ctx, page, state, errors } = await newPage(browser, { viewport: desktop, loggedIn: false, intakesMissing: true });
     await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
     check("No intakes yet: no banner", (await page.getByRole("region", { name: "Next intake" }).count()) === 0);
     check("No intakes yet: homepage offer strip unchanged", await page.getByText("SPECIAL OFFER: 130,000 RWF").isVisible());
+    check("No intakes yet: homepage course cards keep previous price and plain Register", (await page.getByText("150,000 RWF", { exact: true }).count()) === 4 && (await page.getByRole("link", { name: "Enroll in A1 Beginner" }).getAttribute("href")) === "/register");
+    await page.goto(`${BASE}/courses`, { waitUntil: "networkidle" });
+    check("No intakes yet: Courses page keeps previous prices and plain Register", (await page.getByText("130,000 RWF", { exact: true }).count()) === 4 && (await page.getByText("150,000 RWF", { exact: true }).count()) === 4 && (await page.getByText("60,000 RWF").count()) === 1 && (await page.getByRole("region", { name: "Open intake" }).count()) === 0 && (await page.locator('a[href="/register"]').filter({ hasText: "Enroll Now" }).count()) === 4);
     await page.goto(`${BASE}/register`, { waitUntil: "networkidle" });
     check("No intakes yet: no intake picker", (await page.getByRole("combobox", { name: "Intake" }).count()) === 0);
     await page.getByPlaceholder("Full Name").fill("Test Person");
