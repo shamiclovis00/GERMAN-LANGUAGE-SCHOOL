@@ -22,7 +22,7 @@ interface Lesson {
   status: string;
   sort_order: number;
 }
-type Draft = { id?: string; title: string; topic: string; level: string; video: string; status: string };
+type Draft = { id?: string; title: string; topic: string; level: string; video: string; status: string; statusTouched?: boolean };
 const emptyDraft = (): Draft => ({ title: "", topic: "", level: "A1", video: "", status: "published" });
 
 function validate(d: Draft): string | null {
@@ -103,7 +103,10 @@ export default function LessonsPanel() {
     }
     toast({
       title: draft.id ? "Lesson updated" : "Lesson added",
-      description: `${row.title} is ${row.status === "published" ? "on the Lessons page." : "hidden from visitors."}`,
+      description:
+        row.status === "published"
+          ? `${row.title} is on the Lessons page.`
+          : `${row.title} is saved but hidden from visitors${row.youtube_id ? ". Click Publish to show it." : "."}`,
     });
     setDraft(null);
     await load();
@@ -292,7 +295,17 @@ export default function LessonsPanel() {
               </div>
               <div>
                 <Label htmlFor="lesson-video">YouTube link</Label>
-                <Input id="lesson-video" value={draft.video} placeholder="https://youtu.be/…" onChange={(e) => setDraft({ ...draft, video: e.target.value })} />
+                <Input
+                  id="lesson-video"
+                  value={draft.video}
+                  placeholder="https://youtu.be/…"
+                  onChange={(e) => {
+                    const video = e.target.value;
+                    // Adding a video to a hidden lesson usually means "show it": switch to Published unless the admin chose otherwise.
+                    const publish = !draft.statusTouched && draft.status === "hidden" && !!parseYouTubeId(video);
+                    setDraft({ ...draft, video, ...(publish ? { status: "published" } : {}) });
+                  }}
+                />
                 {draft.video.trim() && !previewId && <p className="text-xs text-destructive mt-1">That doesn't look like a YouTube link.</p>}
                 {previewId && (
                   <img src={youtubeThumb(previewId)} alt="Video preview" className="mt-2 w-full max-w-xs aspect-video object-cover rounded-md border border-border" />
@@ -300,7 +313,7 @@ export default function LessonsPanel() {
               </div>
               <div>
                 <Label htmlFor="lesson-status">Show on the Lessons page?</Label>
-                <Select value={draft.status} onValueChange={(v) => setDraft({ ...draft, status: v })}>
+                <Select value={draft.status} onValueChange={(v) => setDraft({ ...draft, status: v, statusTouched: true })}>
                   <SelectTrigger id="lesson-status">
                     <SelectValue />
                   </SelectTrigger>
