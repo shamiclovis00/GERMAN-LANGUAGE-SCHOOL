@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { downloadCsv, toCsv, type CsvValue } from "@/lib/csv";
+import { ATTENDANCE_LABEL, type AttendanceStatus, attendanceRate, isMissingTable } from "@/lib/classes";
 
-type ReportKey = "admissions" | "students" | "results" | "certificates";
+type ReportKey = "admissions" | "students" | "results" | "attendance" | "certificates";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -60,6 +61,28 @@ async function buildReport(key: ReportKey): Promise<{ headers: string[]; rows: C
         ]),
     };
   }
+  if (key === "attendance") {
+    const [att, cls] = await Promise.all([
+      supabase.from("attendance").select("class_id, student_id, session_date, status, note").order("session_date", { ascending: false }),
+      supabase.from("classes").select("id, name, level"),
+    ]);
+    if (isMissingTable(att.error) || isMissingTable(cls.error)) throw new Error("Attendance is not set up in the database yet.");
+    if (att.error ?? cls.error) throw (att.error ?? cls.error)!;
+    const clsName = new Map((cls.data ?? []).map((c) => [c.id, `${c.name} (${c.level})`]));
+    const rows = att.data ?? [];
+    // Each student's rate within the class, repeated on their rows for easy filtering.
+    const rate = new Map<string, number | null>();
+    for (const r of rows) {
+      const k = `${r.class_id}|${r.student_id}`;
+      if (!rate.has(k)) rate.set(k, attendanceRate(rows.filter((x) => x.class_id === r.class_id && x.student_id === r.student_id).map((x) => x.status)));
+    }
+    return {
+      headers: ["Date", "Class", "Student", "Status", "Note", "Student's rate in class (%)"],
+      rows: rows
+        .filter((r) => !adminIds.has(r.student_id))
+        .map((r) => [r.session_date, clsName.get(r.class_id) ?? "", name.get(r.student_id) ?? "", ATTENDANCE_LABEL[r.status as AttendanceStatus] ?? r.status, r.note, rate.get(`${r.class_id}|${r.student_id}`) ?? ""]),
+    };
+  }
   const { data, error } = await supabase
     .from("certificates")
     .select("verification_code, full_name, level, status, issued_at, revoked_at")
@@ -75,6 +98,7 @@ const REPORTS: { key: ReportKey; title: string; desc: string }[] = [
   { key: "admissions", title: "Admissions", desc: "Every registration with requested level, class preferences and status." },
   { key: "students", title: "Students", desc: "Student accounts with official and requested levels." },
   { key: "results", title: "Academic results", desc: "Every quiz, assignment and placement result, marked by the database or older." },
+  { key: "attendance", title: "Attendance", desc: "Every attendance mark by date, class and student, with each student's rate." },
   { key: "certificates", title: "Certificates", desc: "Certificate numbers, levels and status, for your verification records." },
 ];
 
@@ -118,7 +142,7 @@ export default function ReportsPanel() {
           </div>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">Attendance and financial reports will appear here once those features are set up.</p>
+      <p className="text-xs text-muted-foreground">Financial reports will appear here once payments are set up.</p>
     </div>
   );
 }

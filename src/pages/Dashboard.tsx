@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { placementLevel } from "@/lib/assessments";
+import MyClasses from "@/components/MyClasses";
 
 const regStyle: Record<string, string> = {
   pending: "bg-amber-100 text-amber-800",
@@ -109,6 +110,8 @@ const Dashboard = () => {
               <p className="font-display text-3xl font-bold text-foreground">{avgScore}%</p>
             </div>
           </div>
+
+          <MyClasses userId={user.id} />
 
           {/* Certificate */}
           {registrations.length > 0 && (

@@ -28,6 +28,126 @@ export type Database = {
         Update: { created_at?: string; id?: string; kind?: string; level?: string | null; slot?: number | null; title?: string }
         Relationships: []
       }
+      attendance: {
+        Row: {
+          class_id: string
+          id: string
+          note: string | null
+          recorded_at: string
+          recorded_by: string | null
+          session_date: string
+          status: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          id?: string
+          note?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          session_date: string
+          status: string
+          student_id: string
+        }
+        Update: {
+          class_id?: string
+          id?: string
+          note?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          session_date?: string
+          status?: string
+          student_id?: string
+        }
+        Relationships: []
+      }
+      class_enrollments: {
+        Row: {
+          changed_by: string | null
+          class_id: string
+          enrolled_at: string
+          id: string
+          left_at: string | null
+          status: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_by?: string | null
+          class_id: string
+          enrolled_at?: string
+          id?: string
+          left_at?: string | null
+          status?: string
+          student_id: string
+        }
+        Update: {
+          changed_by?: string | null
+          class_id?: string
+          enrolled_at?: string
+          id?: string
+          left_at?: string | null
+          status?: string
+          student_id?: string
+        }
+        Relationships: []
+      }
+      classes: {
+        Row: {
+          class_mode: string
+          created_at: string
+          created_by: string | null
+          end_time: string | null
+          ends_on: string | null
+          id: string
+          level: string
+          location: string | null
+          meeting_days: number[]
+          name: string
+          notes: string | null
+          start_time: string | null
+          starts_on: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_mode?: string
+          created_at?: string
+          created_by?: string | null
+          end_time?: string | null
+          ends_on?: string | null
+          id?: string
+          level: string
+          location?: string | null
+          meeting_days?: number[]
+          name: string
+          notes?: string | null
+          start_time?: string | null
+          starts_on?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          class_mode?: string
+          created_at?: string
+          created_by?: string | null
+          end_time?: string | null
+          ends_on?: string | null
+          id?: string
+          level?: string
+          location?: string | null
+          meeting_days?: number[]
+          name?: string
+          notes?: string | null
+          start_time?: string | null
+          starts_on?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       certificates: {
         Row: {
           full_name: string
@@ -244,6 +364,10 @@ export type Database = {
       get_weekly_assignment: {
         Args: Record<PropertyKey, never>
         Returns: { assessment_id: string; title: string; level: string; week_key: string; expires_at: string; already_done: boolean; questions: Json }[]
+      }
+      my_classes: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; name: string; level: string; class_mode: string; meeting_days: number[]; start_time: string | null; end_time: string | null; starts_on: string | null; ends_on: string | null; location: string | null; status: string }[]
       }
       mark_conversation_read: {
         Args: { _student: string }
