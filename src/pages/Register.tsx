@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { CheckCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,7 +22,11 @@ const Register = () => {
     name: "", phone: "", email: "", level: "", time: "", mode: "", intakeId: "",
   });
   // Default to the next open intake once intakes have loaded.
-  const chosenId = form.intakeId || next?.id || "";
+  // ?intake=<id> (from the banner or homepage) preselects that intake, if it is open.
+  const [params] = useSearchParams();
+  const linked = params.get("intake");
+  const linkedId = linked && intakes?.some((i) => i.id === linked) ? linked : "";
+  const chosenId = form.intakeId || linkedId || next?.id || "";
   const chosen = intakes?.find((i) => i.id === chosenId) ?? null;
   const fee = (m: "inperson" | "online" | "hybrid") => (chosen ? chosen[`fee_${m}` as const] : null);
   const offers = (m: string) => !chosen || chosen.class_modes.length === 0 || chosen.class_modes.includes(m);

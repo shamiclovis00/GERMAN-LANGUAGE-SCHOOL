@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { CalendarDays, X } from "lucide-react";
-import { MODE_LABEL, formatIntakeDate, formatRwf, intakeFees, useOpenIntakes } from "@/lib/intakes";
+import { MODE_LABEL, formatIntakeDate, formatRwf, intakeFees, intakeRegisterPath, useOpenIntakes } from "@/lib/intakes";
 
 const HIDDEN_ON = ["/admin", "/register", "/login", "/reset-password"];
 const dismissKey = (id: string) => `gls-intake-banner-dismissed:${id}`;
 
 /**
  * Floating "next intake" bar just below the fixed header, on public pages.
- * Shows the next OPEN intake set by the admin, with its start date and fees.
- * Dismissed per intake for the browser session; hidden when no intake is open.
+ * The intake's details run across it like a ticker; clicking goes to the
+ * Register page with that intake chosen. Dismissed per intake for the session.
  */
 export default function IntakeBanner() {
   const { next } = useOpenIntakes();
@@ -26,6 +26,14 @@ export default function IntakeBanner() {
   if (isDismissed) return null;
 
   const fees = intakeFees(next);
+  const to = intakeRegisterPath(next.id);
+  const parts = [
+    "Now accepting registrations",
+    `${next.name}: ${formatIntakeDate(next.starts_on)}${next.ends_on ? ` – ${formatIntakeDate(next.ends_on)}` : ""}`,
+    ...fees.map(([m, f]) => `${MODE_LABEL[m]} ${formatRwf(f)}`),
+    ...(next.registration_closes_on ? [`Register by ${formatIntakeDate(next.registration_closes_on)}`] : []),
+  ];
+  const summary = parts.join(" · ");
   const close = () => {
     try {
       sessionStorage.setItem(dismissKey(next.id), "1");
@@ -34,22 +42,36 @@ export default function IntakeBanner() {
     }
     setDismissed(next.id);
   };
+  const run = (copy: boolean) => (
+    <span className={`flex shrink-0 items-center gap-6 pr-6 ${copy ? "gls-ticker-copy" : ""}`} aria-hidden={copy || undefined}>
+      {parts.map((p, k) => (
+        <span key={k} className={k === 1 ? "font-bold" : ""}>
+          {p}
+          <span className="ml-6 opacity-60" aria-hidden="true">★</span>
+        </span>
+      ))}
+    </span>
+  );
 
   return (
     <div className="fixed top-[4.25rem] inset-x-0 z-40 px-3 pointer-events-none" role="region" aria-label="Next intake">
-      <div className="pointer-events-auto mx-auto max-w-4xl rounded-2xl sm:rounded-full bg-secondary text-secondary-foreground shadow-elevated border border-secondary/40 pl-4 pr-2 py-2 flex items-center gap-2 sm:gap-3 text-sm">
-        <CalendarDays className="w-4 h-4 shrink-0 hidden sm:block" aria-hidden="true" />
-        <p className="flex-1 min-w-0 leading-snug">
-          <span className="font-bold">{next.name}</span>
-          <span> · starts {formatIntakeDate(next.starts_on)}</span>
-          {next.ends_on && <span className="hidden xl:inline"> – {formatIntakeDate(next.ends_on)}</span>}
-          {fees.length > 0 && (
-            <span className="hidden md:inline"> · {fees.map(([m, f]) => `${MODE_LABEL[m]} ${formatRwf(f)}`).join(" · ")}</span>
-          )}
-          {next.registration_closes_on && <span className="hidden 2xl:inline"> · register by {formatIntakeDate(next.registration_closes_on)}</span>}
-        </p>
+      <div className="pointer-events-auto mx-auto max-w-4xl rounded-full bg-secondary text-secondary-foreground shadow-elevated border border-secondary/40 pl-3 sm:pl-4 pr-2 py-1.5 flex items-center gap-2 sm:gap-3 text-sm">
+        <span className="relative hidden sm:flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+          <span className="absolute inline-flex h-full w-full rounded-full bg-primary opacity-60 motion-safe:animate-ping" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
+        </span>
+        <CalendarDays className="w-4 h-4 shrink-0 sm:hidden" aria-hidden="true" />
+        {/* Mouse/touch shortcut; keyboard and screen-reader users get the Register link below. */}
+        <Link to={to} tabIndex={-1} aria-hidden="true" className="gls-ticker-wrap flex-1 min-w-0 overflow-hidden whitespace-nowrap py-0.5">
+          <span className="gls-ticker inline-flex w-max">
+            {run(false)}
+            {run(true)}
+          </span>
+        </Link>
+        <span className="sr-only">{summary}</span>
         <Link
-          to="/register"
+          to={to}
+          aria-label={`Register for ${next.name}`}
           className="shrink-0 rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs sm:text-sm font-semibold hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
         >
           Register

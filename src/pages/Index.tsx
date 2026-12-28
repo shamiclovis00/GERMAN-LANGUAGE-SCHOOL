@@ -4,7 +4,7 @@ import { GraduationCap, Users, Clock, BookOpen, ArrowRight, Star, MapPin, CheckC
 import { Button } from "@/components/ui/button";
 import heroImg from "@/assets/hero-classroom.jpg";
 import { upcomingIntake } from "@/config/site";
-import { MODE_LABEL, formatIntakeDate, formatRwf, intakeFees, useOpenIntakes } from "@/lib/intakes";
+import { MODE_LABEL, formatIntakeDate, formatRwf, intakeFees, intakeRegisterPath, useOpenIntakes } from "@/lib/intakes";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -74,10 +74,26 @@ const Index = () => {
             </motion.p>
 
             {intake && (
-              <motion.p variants={fadeUp} custom={2.5} className="inline-flex items-center gap-2 rounded-full border border-secondary/50 bg-navy-deep/40 px-4 py-2 mb-6 text-sm font-semibold text-primary-foreground backdrop-blur-sm">
-                <span className="h-2 w-2 rounded-full bg-secondary" aria-hidden="true" />
-                Now accepting registrations · next intake starts {intake}
-              </motion.p>
+              <motion.div variants={fadeUp} custom={2.5} className="mb-6">
+                {/* Gently floats; links to registration for this intake. Still when the visitor prefers reduced motion. */}
+                <motion.div className="inline-block" animate={{ y: [0, -5, 0] }} transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}>
+                  <Link
+                    to={next ? intakeRegisterPath(next.id) : "/register"}
+                    className="group inline-flex items-center gap-x-2 gap-y-1 rounded-2xl sm:rounded-full border border-secondary/50 bg-navy-deep/40 px-4 py-2 flex-wrap text-sm font-semibold text-primary-foreground backdrop-blur-sm hover:bg-navy-deep/60 hover:border-secondary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+                  >
+                    <span className="flex items-start sm:items-center gap-2">
+                      <span className="relative mt-1.5 sm:mt-0 flex h-2 w-2 shrink-0" aria-hidden="true">
+                        <span className="absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75 motion-safe:animate-ping" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-secondary" />
+                      </span>
+                      <span>Now accepting registrations · next intake starts {intake}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 pl-4 sm:pl-0 text-secondary font-semibold whitespace-nowrap">
+                      Register <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                    </span>
+                  </Link>
+                </motion.div>
+              </motion.div>
             )}
 
             <motion.div variants={fadeUp} custom={3} className="flex flex-col sm:flex-row gap-3 sm:gap-4">
@@ -87,7 +103,7 @@ const Index = () => {
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="bg-transparent text-primary-foreground border-2 border-primary-foreground/60 hover:bg-primary-foreground hover:text-primary font-semibold text-base px-8 h-12">
-                <Link to="/register">Register for Next Intake</Link>
+                <Link to={next ? intakeRegisterPath(next.id) : "/register"}>Register for Next Intake</Link>
               </Button>
             </motion.div>
 

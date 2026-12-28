@@ -19,6 +19,9 @@ export interface PublicIntake {
 
 export const MODE_LABEL: Record<string, string> = { inperson: "In-person", online: "Online", hybrid: "Hybrid" };
 
+/** Register page with this intake already chosen. */
+export const intakeRegisterPath = (id: string) => `/register?intake=${encodeURIComponent(id)}`;
+
 /** 130000 -> "130,000 RWF" */
 export const formatRwf = (n: number | null | undefined) => (n === null || n === undefined ? "" : `${n.toLocaleString("en-US")} RWF`);
 
