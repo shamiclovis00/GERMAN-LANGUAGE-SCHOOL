@@ -551,7 +551,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     check("Intakes: a non-number fee is refused before saving", await page.getByText("The online fee must be a whole number of francs.").first().isVisible() && state.intakeWrites.length === 0);
     await page.getByLabel("Online fee in RWF").fill("65,000");
     await page.getByLabel("In-person fee in RWF").fill("130000");
-    await page.getByRole("dialog").screenshot({ path: path.join(outDir, "admin-intake-form.png") });
+    await page.getByRole("dialog").screenshot({ path: path.join(outDir, "admin-intake-form.png"), timeout: 8000 }).catch(() => {});
     await page.getByLabel("In-person fee in RWF").fill("");
     await page.getByRole("button", { name: "Create intake" }).click();
     await page.getByText("Intake created").first().waitFor({ timeout: 5000 }).catch(() => {});
@@ -729,10 +729,15 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     const { ctx, page, state, errors } = await newPage(browser, { viewport: desktop, loggedIn: false, intakesMissing: true });
     await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
     check("No intakes yet: no banner", (await page.getByRole("region", { name: "Next intake" }).count()) === 0);
-    check("No intakes yet: homepage offer strip unchanged", await page.getByText("SPECIAL OFFER: 130,000 RWF").isVisible());
-    check("No intakes yet: homepage course cards keep previous price and plain Register", (await page.getByText("150,000 RWF", { exact: true }).count()) === 4 && (await page.getByRole("link", { name: "Enroll in A1 Beginner" }).getAttribute("href")) === "/register");
-    await page.goto(`${BASE}/courses`, { waitUntil: "networkidle" });
-    check("No intakes yet: Courses page keeps previous prices and plain Register", (await page.getByText("130,000 RWF", { exact: true }).count()) === 4 && (await page.getByText("150,000 RWF", { exact: true }).count()) === 4 && (await page.getByText("60,000 RWF").count()) === 1 && (await page.getByRole("region", { name: "Open intake" }).count()) === 0 && (await page.locator('a[href="/register"]').filter({ hasText: "Enroll Now" }).count()) === 4);
+    const homeNo = await page.locator("body").innerText();
+    check("No intakes yet: homepage shows no prices at all", !/RWF|150,000|130,000|60,000|SPECIAL OFFER|Special offer/.test(homeNo) && await page.getByText("Fees will be announced with the next intake").isVisible(), homeNo.match(/RWF|150,000|130,000|60,000|SPECIAL OFFER|Special offer/) + "");
+    check("No intakes yet: homepage Enroll Now opens Register with the level", (await page.getByRole("link", { name: "Enroll in A1 Beginner" }).getAttribute("href")) === "/register?level=A1" && (await page.getByRole("link", { name: "Enroll Now", exact: true }).getAttribute("href")) === "/register");
+    await page.goto(`${BASE}/courses`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("region", { name: "Fees and registration" }).waitFor({ timeout: 10000 });
+    const coursesNo = await page.locator("body").innerText();
+    check("No intakes yet: Courses page shows no prices at all", !/RWF|150,000|130,000|60,000|SPECIAL OFFER|Special offer/.test(coursesNo) && (await page.getByText("Fees will be announced with the next intake.", { exact: true }).count()) === 4 && (await page.getByRole("region", { name: "Open intake" }).count()) === 0, coursesNo.match(/RWF|150,000|130,000|60,000|SPECIAL OFFER|Special offer/) + "");
+    check("No intakes yet: Courses Enroll Now opens Register with the level", (await page.getByRole("link", { name: "Enroll in B2" }).getAttribute("href")) === "/register?level=B2" && (await page.getByRole("link", { name: "Register your interest" }).getAttribute("href")) === "/register");
+    await page.screenshot({ path: path.join(outDir, "courses-no-intake.png"), fullPage: true });
     await page.goto(`${BASE}/register`, { waitUntil: "networkidle" });
     check("No intakes yet: no intake picker", (await page.getByRole("combobox", { name: "Intake" }).count()) === 0);
     await page.getByPlaceholder("Full Name").fill("Test Person");
@@ -744,7 +749,7 @@ const noHorizontalOverflow = (page) => page.evaluate(() => document.documentElem
     await page.getByRole("combobox").filter({ hasText: "Preferred Schedule" }).click();
     await page.getByRole("option", { name: /Morning/ }).click();
     await page.getByRole("combobox").filter({ hasText: "Class Mode" }).click();
-    check("No intakes yet: current price labels unchanged", JSON.stringify(await page.getByRole("option").allInnerTexts()) === JSON.stringify(["In-Person (150,000 RWF → 130,000 RWF)", "Online (60,000 RWF)"]));
+    check("No intakes yet: class types shown without prices", JSON.stringify(await page.getByRole("option").allInnerTexts()) === JSON.stringify(["In-person", "Online"]));
     await page.getByRole("option", { name: /Online/ }).click();
     await page.getByRole("button", { name: "Submit Registration" }).click();
     await page.waitForTimeout(1200);

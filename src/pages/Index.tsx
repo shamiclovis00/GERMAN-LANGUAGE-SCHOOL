@@ -15,15 +15,15 @@ const fadeUp = {
 };
 
 const courses = [
-  { level: "A1", title: "Beginner", desc: "Start from scratch — alphabet, greetings, basic grammar", price: "150,000 RWF", color: "bg-emerald-500" },
-  { level: "A2", title: "Elementary", desc: "Build simple conversations and everyday vocabulary", price: "150,000 RWF", color: "bg-blue-500" },
-  { level: "B1", title: "Intermediate", desc: "Express opinions, handle travel and work situations", price: "150,000 RWF", color: "bg-amber-500" },
-  { level: "B2", title: "Upper Intermediate", desc: "Fluent discussions, complex texts, exam preparation", price: "150,000 RWF", color: "bg-red-500" },
+  { level: "A1", title: "Beginner", desc: "Start from scratch — alphabet, greetings, basic grammar", color: "bg-emerald-500" },
+  { level: "A2", title: "Elementary", desc: "Build simple conversations and everyday vocabulary", color: "bg-blue-500" },
+  { level: "B1", title: "Intermediate", desc: "Express opinions, handle travel and work situations", color: "bg-amber-500" },
+  { level: "B2", title: "Upper Intermediate", desc: "Fluent discussions, complex texts, exam preparation", color: "bg-red-500" },
 ];
 
 const Index = () => {
   const { next, ready: pricesReady } = useOpenIntakes();
-  // Open intake with fees: its prices replace the previous fixed ones everywhere on this page.
+  // Fees come only from the admin's open intake; with none open, no prices are shown.
   const liveIntake = next && intakeFees(next).length > 0 ? next : null;
   const minFee = liveIntake ? Math.min(...intakeFees(liveIntake).map(([, f]) => f)) : 0;
   // The admin's open intake wins; the old fixed date in config is only a fallback.
@@ -158,10 +158,9 @@ const Index = () => {
             </>
           ) : (
             <>
-              <span className="font-bold text-lg">SPECIAL OFFER: 130,000 RWF</span>
-              <span className="text-sm opacity-80">(Regular: 150,000 RWF)</span>
-              <span className="mx-2">•</span>
-              <span className="text-sm font-medium">Online Classes: 60,000 RWF</span>
+              <span className="font-bold text-lg">In-person and online classes</span>
+              <span className="mx-1">•</span>
+              <span className="text-sm font-medium">Fees will be announced with the next intake</span>
             </>
           )}
           <Button asChild size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 ml-4 font-semibold">
@@ -236,16 +235,14 @@ const Index = () => {
                         <span className="inline-block h-4 w-20 rounded bg-muted animate-pulse align-middle" aria-hidden="true" />
                       ) : liveIntake ? (
                         intakeOffersLevel(liveIntake, course.level) ? `from ${formatRwf(minFee)}` : "Not this intake"
-                      ) : (
-                        course.price
-                      )}
+                      ) : null}
                     </span>
                   </div>
                   <h3 className="font-display text-xl font-bold text-foreground mb-2">{course.title}</h3>
                   <p className="text-muted-foreground text-sm mb-6">{course.desc}</p>
                   <Button asChild className="w-full font-semibold" size="sm">
                     <Link
-                      to={liveIntake && intakeOffersLevel(liveIntake, course.level) ? intakeRegisterPath(liveIntake.id, course.level) : liveIntake ? "/contact" : "/register"}
+                      to={liveIntake && intakeOffersLevel(liveIntake, course.level) ? intakeRegisterPath(liveIntake.id, course.level) : liveIntake ? "/contact" : `/register?level=${course.level}`}
                       aria-label={`Enroll in ${course.level} ${course.title}`}
                     >
                       {liveIntake && !intakeOffersLevel(liveIntake, course.level) ? "Contact us" : "Enroll Now"}

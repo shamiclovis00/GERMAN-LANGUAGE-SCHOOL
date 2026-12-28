@@ -162,8 +162,8 @@ const Register = () => {
                     ))
                   ) : (
                     <>
-                      <SelectItem value="inperson">In-Person (150,000 RWF → 130,000 RWF)</SelectItem>
-                      <SelectItem value="online">Online (60,000 RWF)</SelectItem>
+                      <SelectItem value="inperson">In-person</SelectItem>
+                      <SelectItem value="online">Online</SelectItem>
                     </>
                   )}
                 </SelectContent>
