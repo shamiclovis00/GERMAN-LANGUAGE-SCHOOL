@@ -2,7 +2,7 @@
 
 Public website and student portal for German Language School (Kabeza, opposite Kanombe Sector Office, Kigali, Rwanda).
 
-**Live site:** https://germanlangschool.vercel.app
+**Live site:** https://germanlanguageschool.site (also still served at https://germanlangschool.vercel.app)
 
 Visitors can browse courses, take the placement test, watch lessons with quizzes, register for classes and verify certificates.
 Students can sign in to see their level, weekly assignments, results, registrations and certificates, and chat with the school.
@@ -77,7 +77,7 @@ npm run dev              # http://localhost:8080
 | `VITE_SUPABASE_URL` | `.env`, Vercel | No | Supabase project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | `.env`, Vercel | No (anon key, protected by RLS) | Supabase anon key |
 | `VITE_SUPABASE_PROJECT_ID` | `.env`, Vercel | No | Supabase project ref |
-| `VITE_SITE_URL` | optional | No | Overrides the official URL used in certificate links (default `https://germanlangschool.vercel.app`) |
+| `VITE_SITE_URL` | optional | No | Overrides the official URL used in certificate links (default `https://germanlanguageschool.site`) |
 | `RESEND_API_KEY` | Supabase Edge Function secrets **only** | **Yes** | Sending registration emails |
 | `RESEND_FROM`, `REGISTRATION_EMAIL_TO` | Supabase Edge Function secrets | No | Sender and recipient of registration emails |
 

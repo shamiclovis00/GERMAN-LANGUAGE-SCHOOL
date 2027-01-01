@@ -1,7 +1,7 @@
 # Operations runbook
 
 Supabase project: **pfebumlfjqadipsgeupq** (check this ref in the dashboard URL before every database action).
-Official site: **https://germanlangschool.vercel.app**
+Official site: **https://germanlanguageschool.site** (also served at https://germanlangschool.vercel.app)
 
 Rules that always apply:
 never reset the production database, never disable Row Level Security, never delete student records,
@@ -31,7 +31,8 @@ Project **german-language-school**, team **german-130c**, repository `shamiclovi
 Authentication → URL Configuration:
 
 * **Site URL:** `https://germanlangschool.vercel.app`
-* **Redirect URLs:** `https://germanlangschool.vercel.app/**` and, for development, `http://localhost:8080/**`.
+* **Redirect URLs:** `https://germanlanguageschool.site/**`, `https://www.germanlanguageschool.site/**`,
+  `https://germanlangschool.vercel.app/**` and, for development, `http://localhost:8080/**`.
   (Optionally `https://*-german-130c.vercel.app/**` for preview deployments.)
 
 Email confirmation links and password-reset links (`/reset-password`) only work for URLs in this list.

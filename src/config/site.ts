@@ -16,7 +16,7 @@ export const upcomingIntake = (): string | null => {
 };
 
 /** Official public address. Certificate verification links always point here. */
-export const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined)?.replace(/\/$/, "") || "https://germanlangschool.vercel.app";
+export const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined)?.replace(/\/$/, "") || "https://germanlanguageschool.site";
 
 /** Shown wherever certificates appear. */
 export const CERTIFICATE_DISCLAIMER =

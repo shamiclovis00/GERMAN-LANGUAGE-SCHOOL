@@ -4,8 +4,8 @@ import { verifyUrl, certificateSvg } from "@/lib/certificate";
 
 describe("certificates", () => {
   it("verification links always point at the official site", () => {
-    expect(SITE_URL).toBe("https://germanlangschool.vercel.app");
-    expect(verifyUrl("GLS-2026-ABC")).toBe("https://germanlangschool.vercel.app/verify?code=GLS-2026-ABC");
+    expect(SITE_URL).toBe("https://germanlanguageschool.site");
+    expect(verifyUrl("GLS-2026-ABC")).toBe("https://germanlanguageschool.site/verify?code=GLS-2026-ABC");
   });
 
   it("states it is an internal certificate and escapes names", () => {
