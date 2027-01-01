@@ -49,7 +49,7 @@ const Contact = () => {
                 {[
                   { icon: Phone, label: "Call Us", value: "+250 790 400 073", href: "tel:+250790400073" },
                   { icon: MessageCircle, label: "WhatsApp", value: "+250 798 378 927", href: "https://wa.me/250798378927" },
-                  { icon: Mail, label: "Email", value: "info@germanlanguageschool.rw", href: "mailto:info@germanlanguageschool.rw" },
+                  { icon: Mail, label: "Email", value: "germanlanguageschoolkm@gmail.com", href: "mailto:germanlanguageschoolkm@gmail.com" },
                   { icon: Clock, label: "Hours", value: "Mon–Fri: 8AM–6PM, Sat: 9AM–3PM", href: null },
                 ].map((item) => (
                   <div key={item.label} className="flex items-start gap-4">
