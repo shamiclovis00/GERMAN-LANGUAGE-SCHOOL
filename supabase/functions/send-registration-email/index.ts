@@ -1,131 +1,117 @@
-// filepath: supabase/functions/send-registration-email/index.ts
+// send-registration-email
+//
+// Called by the registration form with { registration_id } only. The details are
+// read from the database here with the service role, never taken from the browser.
+// Sends two emails through Resend: a notification to the school and a confirmation
+// to the student. Each uses an idempotency key per registration and recipient, so a
+// repeated call does not send duplicates. Registrations older than 24 hours are refused.
+//
+// Secrets: RESEND_API_KEY, RESEND_FROM (sender on the domain verified in Resend),
+// REGISTRATION_EMAIL_TO (the school's inbox; also the reply-to of the student email).
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by the platform.
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { Resend } from "npm:resend@2.0.0";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  type EmailMessage,
+  type Registration,
+  type SendResult,
+  isTooOld,
+  isUuid,
+  missingSecrets,
+  redact,
+  sendRegistrationEmails,
+} from "./lib.ts";
 
-// Initialize Resend
-const resend = new Resend(Deno.env.get("RESEND_API_KEY")!);
-
-// CORS headers
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-// Define interface
-interface RegistrationData {
-  full_name: string;
-  email: string;
-  phone: string;
-  level: string;
-  preferred_time: string;
-  class_mode: string;
-}
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
 
-// Sender must be on a domain verified in Resend. Set RESEND_FROM in the
-// function's secrets, e.g. "German Language School <noreply@your-verified-domain.com>".
-const FROM = Deno.env.get("RESEND_FROM") ?? "noreply@germanlanguageschool.com";
-const TO = Deno.env.get("REGISTRATION_EMAIL_TO") ?? "germanlanguageschoolkm@gmail.com";
-
-const escapeHtml = (value: unknown) =>
-  String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-
-// Send email function using Resend
-async function sendEmail(raw: RegistrationData) {
-  const data = Object.fromEntries(
-    Object.entries(raw).map(([k, v]) => [k, escapeHtml(v)]),
-  ) as unknown as RegistrationData;
-  const html = `
-    <h2>New Registration Submission</h2>
-    <p>A new student has registered for German Language School courses.</p>
-
-    <table border="1" style="border-collapse: collapse; width: 100%;">
-      <tr><td><strong>Full Name</strong></td><td>${data.full_name}</td></tr>
-      <tr><td><strong>Email</strong></td><td>${data.email}</td></tr>
-      <tr><td><strong>Phone</strong></td><td>${data.phone}</td></tr>
-      <tr><td><strong>Level</strong></td><td>${data.level}</td></tr>
-      <tr><td><strong>Preferred Time</strong></td><td>${data.preferred_time}</td></tr>
-      <tr><td><strong>Class Mode</strong></td><td>${data.class_mode}</td></tr>
-    </table>
-
-    <p>Please contact the student via WhatsApp: <strong>${data.phone}</strong></p>
-  `;
-
+async function sendEmail(apiKey: string, message: EmailMessage, key: string): Promise<SendResult> {
   try {
-    // resend@2 returns { data, error } instead of throwing on API errors.
-    const { data: sent, error } = await resend.emails.send({
-      from: FROM,
-      to: TO,
-      subject: `New Registration: ${String(raw.full_name).replace(/[\r\n]+/g, " ").slice(0, 100)}`,
-      html,
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": key,
+      },
+      body: JSON.stringify(message),
     });
-
-    if (error) {
-      console.error("Resend rejected the email:", error);
-      return { success: false, message: "Email failed but registration captured" };
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const error = `${res.status} ${body?.name ?? ""} ${body?.message ?? ""}`.trim();
+      return { ok: false, error };
     }
-
-    console.log("Email sent:", sent?.id);
-
-    return {
-      success: true,
-      message: "Email sent successfully",
-    };
-  } catch (error) {
-    console.error("Resend error:", error);
-
-    return {
-      success: false,
-      message: "Email failed but registration captured",
-    };
+    return { ok: true, id: String(body?.id ?? "") };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
 
-// Main handler
-serve(async (req) => {
-  // Handle CORS preflight
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json(405, { error: "Method not allowed" });
 
+  const missing = missingSecrets((name) => Deno.env.get(name));
+  if (missing.length) {
+    console.error(`send-registration-email: missing secrets: ${missing.join(", ")}`);
+    return json(500, { error: "Email is not configured on the server", missing });
+  }
+  const apiKey = Deno.env.get("RESEND_API_KEY")!;
+  const from = Deno.env.get("RESEND_FROM")!;
+  const school = Deno.env.get("REGISTRATION_EMAIL_TO")!;
+
+  let registrationId: unknown;
   try {
-    const data: RegistrationData = await req.json();
-
-    // Validate required fields
-    if (!data.full_name || !data.email || !data.phone) {
-      return new Response(
-        JSON.stringify({ error: "Missing required fields" }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        }
-      );
-    }
-
-    const result = await sendEmail(data);
-
-    return new Response(JSON.stringify(result), {
-      status: result.success ? 200 : 502,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (error) {
-    console.error("Handler error:", error);
-
-    return new Response(
-      JSON.stringify({
-        success: false,
-        message: "Something went wrong",
-      }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      }
-    );
+    registrationId = (await req.json())?.registration_id;
+  } catch {
+    return json(400, { error: "Body must be JSON: { registration_id }" });
   }
+  if (!isUuid(registrationId)) return json(400, { error: "registration_id must be a UUID" });
+
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await admin
+    .from("registrations")
+    .select("id, full_name, email, phone, level, preferred_time, class_mode, created_at")
+    .eq("id", registrationId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("send-registration-email: could not read registration:", redact(error.message));
+    return json(500, { error: "Could not read the registration" });
+  }
+  if (!data) return json(404, { error: "Unknown registration" });
+
+  const registration = data as Registration;
+  if (isTooOld(registration.created_at, Date.now())) {
+    return json(410, { error: "Registration is older than 24 hours" });
+  }
+
+  const { school: schoolResult, student: studentResult } = await sendRegistrationEmails(
+    (message, key) => sendEmail(apiKey, message, key),
+    registration,
+    from,
+    school,
+  );
+
+  for (const [who, r] of [["school", schoolResult], ["student", studentResult]] as const) {
+    if (r.ok) console.log(`send-registration-email: ${who} email sent for ${registration.id}: ${r.id}`);
+    else console.error(`send-registration-email: ${who} email failed for ${registration.id}: ${redact(r.error)}`);
+  }
+
+  const ok = schoolResult.ok && studentResult.ok;
+  return json(ok ? 200 : 502, {
+    school: schoolResult.ok ? "sent" : "failed",
+    student: studentResult.ok ? "sent" : "failed",
+  });
 });

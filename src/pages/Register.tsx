@@ -9,6 +9,7 @@ import { CheckCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { upcomingIntake } from "@/config/site";
+import { uuidv4 } from "@/lib/uuid";
 import { MODE_LABEL, formatIntakeDate, formatRwf, useOpenIntakes } from "@/lib/intakes";
 
 const Register = () => {
@@ -42,7 +43,10 @@ const Register = () => {
       return;
     }
     setLoading(true);
+    // The ID is made here because visitors may not read registrations back (RLS).
+    const registrationId = uuidv4();
     const { error } = await supabase.from("registrations").insert({
+      id: registrationId,
       user_id: user?.id || null,
       full_name: form.name,
       phone: form.phone,
@@ -57,23 +61,14 @@ const Register = () => {
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } else {
-      // Send registration details email to admin
-      try {
-        const { error: fnError } = await supabase.functions.invoke("send-registration-email", {
-          body: {
-            full_name: form.name,
-            email: form.email,
-            phone: form.phone,
-            level,
-            preferred_time: form.time,
-            class_mode: form.mode,
-          },
-        });
-        if (fnError) console.error("Registration email failed:", fnError);
-      } catch (emailError) {
-        console.error("Failed to send email:", emailError);
-        // Continue anyway, registration is already saved
-      }
+      // Emails (school + student confirmation) are sent by the server from the saved row.
+      // The registration is already saved, so an email failure never blocks it.
+      supabase.functions
+        .invoke("send-registration-email", { body: { registration_id: registrationId } })
+        .then(({ error: fnError }) => {
+          if (fnError) console.error("Registration email failed:", fnError);
+        })
+        .catch((emailError) => console.error("Registration email failed:", emailError));
       setSubmitted(true);
       toast({ title: "Registration submitted!", description: "We'll contact you shortly to confirm." });
     }
